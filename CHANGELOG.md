@@ -4,6 +4,24 @@ Newest first. Integration versions are
 `custom_components/civic_display/manifest.json`; app versions are
 `x4-app/manifest.json`.
 
+## Unreleased: integration 0.3.0 and X4 app 0.6.0
+
+Not yet released. Found on the first night of app 0.5.0: the X4 sent its
+lock-screen reports (its counter went up), but none reached Home Assistant, and
+the X4's diary had no line about them.
+
+- **Wake log.** The app sends the last 12 lines of its diary (`wakes.txt`) in
+  each report. The integration merges them (each report overlaps the one before;
+  a `…` line marks a gap) and keeps 60 lines in a new **Wake log** sensor: the
+  newest line as its state, all lines in its `lines` attribute, which is not
+  recorded. Reports from older apps are unchanged.
+- **Every report leaves a trace.** The app now writes `report sent seq=N`,
+  `report <status> seq=N`, or `report not sent: <why>` to the diary.
+- **More time for the report.** The app asks the X4 for more time before sending
+  the report, as it already did before a download.
+- **Example alert** for a screen that stops checking in:
+  `docs/examples/overdue-alert.yaml`.
+
 ## Integration 0.2.0 — 2026-11-29
 
 Phase 2 ([roadmap](docs/roadmap.md)): the layout editor moves into Home

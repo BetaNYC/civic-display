@@ -36,6 +36,16 @@ local function wlog(s)
   end)
 end
 
+-- 0.6.0: the last n lines of wakes.txt, sent inside each report so Home Assistant keeps the diary
+-- (no more USB mode to find out what the X4 did). About 12 short lines: well under 1 KB.
+local function log_tail(n)
+  local lines = {}
+  for l in (read('wakes.txt') or ''):gmatch('[^\n]+') do lines[#lines + 1] = l end
+  local out = {}
+  for i = math.max(1, #lines - n + 1), #lines do out[#out + 1] = lines[i] end
+  return table.concat(out, '\n')
+end
+
 -- fetch into the slot not on screen; only a whole 200 moves the pointer, so a failed fetch keeps the last good picture
 local function fetch(done)
   if pending or not ctx.net then return false end
@@ -76,10 +86,15 @@ end
 
 -- POST telemetry to HA; HA draws the battery into the next picture and replies {"ok": true, "next_s": N}
 local function report_battery(done)
-  if not ctx.net or HOOK == '' then return false end
+  if HOOK == '' then return false end
+  -- 0.6.0: every way a report can fail now leaves a line in wakes.txt (before, a lock-screen report
+  -- could vanish without a trace: seq went up on the X4, nothing reached Home Assistant)
+  if not ctx.net then wlog('report not sent: no network'); return false end
   local okb, b = pcall(function() return ctx.device:battery() end)
   ha_next_s = nil
-  if not okb or type(b) ~= 'table' or not tonumber(b.percent) then return false end
+  if not okb or type(b) ~= 'table' or not tonumber(b.percent) then
+    wlog('report not sent: no battery reading'); return false
+  end
   local seq = (tonumber(read('seq.txt') or '') or 0) + 1
   pcall(function() ctx.storage:write('seq.txt', tostring(seq)) end)
   local t = {}
@@ -90,16 +105,20 @@ local function report_battery(done)
     reason = tele.reason, seq = seq, version = '__X4_VERSION__', next_s = tele.next_s,
     fetch_status = tele.fetch_status, fetch_ms = tele.fetch_ms, saved_bytes = tele.saved_bytes,
     device_time = string.format('%02d:%02d:%02d', t.hour or 0, t.minute or 0, t.second or 0),
+    log = log_tail(12),
   }
   local okj, js = pcall(function() return ctx.json:encode(body) end)
   if not okj or type(js) ~= 'string' then
     js = string.format('{"percent":%d,"charging":%s}', math.floor(tonumber(b.percent)), b.charging and 'true' or 'false')
   end
+  extend()   -- ask for time before the request, as fetch() does (the lock screen may be on a short budget)
   local ok, job = pcall(function()
     return ctx.net:request({ url = HOOK, method = 'POST', body = js, timeout_ms = 10000,
                              headers = { ['Content-Type'] = 'application/json' } }, function(c, res)
       -- 0.5.0: read HA's reply. It is tiny (about 30 bytes), so it fits the callback's time budget (KD-19).
       -- No body (unknown webhook, refused caller, HA error) or no next_s: keep the built-in schedule.
+      extend()
+      wlog('report ' .. (type(res) == 'table' and tostring(res.status) or 'no answer') .. ' seq=' .. seq)
       pcall(function()
         local d = ctx.json:decode(res.body)
         local n = type(d) == 'table' and tonumber(d.next_s)
@@ -108,7 +127,9 @@ local function report_battery(done)
       if done then done() end
     end)
   end)
-  return ok and job ~= nil
+  local sent = ok and job ~= nil
+  wlog(sent and ('report sent seq=' .. seq) or ('report not sent: ' .. tostring(job)))
+  return sent
 end
 
 -- KD-13: the X4 answers only one request at a time; a second sent alongside is lost. So: picture, then battery.

@@ -2,8 +2,9 @@
 
 The X4 app POSTs this JSON after each picture download (x4-app/src/common.lua, report_battery):
     percent, charging, voltage_mv, temperature_c, reason, seq, version, next_s,
-    fetch_status, fetch_ms, saved_bytes, device_time
+    fetch_status, fetch_ms, saved_bytes, device_time, log
 Every field is optional: if the app can't encode the full body it sends only percent and charging.
+`log` (app 0.6.0+) is the tail of the X4's wakes.txt, so the diary can be read without USB mode.
 """
 from __future__ import annotations
 
@@ -12,7 +13,10 @@ from datetime import datetime, timedelta
 from typing import Any
 
 FIELDS = ("percent", "charging", "voltage_mv", "temperature_c", "reason", "seq", "version", "next_s",
-          "fetch_status", "fetch_ms", "saved_bytes", "device_time")
+          "fetch_status", "fetch_ms", "saved_bytes", "device_time", "log")
+LOG_LINES_PER_REPORT = 20   # the most lines taken from one report (the app sends about 12)
+LOG_LINE_CHARS = 160        # longer lines are cut
+LOG_KEEP = 60               # lines kept across reports
 
 
 def _num(v: Any) -> float | None:
@@ -42,6 +46,18 @@ def _bool(v: Any) -> bool | None:
     return None
 
 
+def _lines(v: Any) -> list[str] | None:
+    """The diary tail: text with one line per wake step, or a list of lines. Newest last."""
+    if isinstance(v, str):
+        raw = v.split("\n")
+    elif isinstance(v, list):
+        raw = [x for x in v if isinstance(x, str)]
+    else:
+        return None
+    out = [line.strip()[:LOG_LINE_CHARS] for line in raw if line.strip()]
+    return out[-LOG_LINES_PER_REPORT:]
+
+
 def _text(v: Any, limit: int = 32) -> str | None:
     if v is None or isinstance(v, (dict, list)):
         return None
@@ -64,6 +80,7 @@ class Report:
     fetch_ms: int | None = None
     saved_bytes: int | None = None
     device_time: str | None = None
+    log: list[str] | None = None
 
 
 def parse_report(body: Any) -> Report:
@@ -86,7 +103,23 @@ def parse_report(body: Any) -> Report:
         fetch_ms=_int(body.get("fetch_ms")),
         saved_bytes=_int(body.get("saved_bytes")),
         device_time=_text(body.get("device_time"), 16),
+        log=_lines(body.get("log")),
     )
+
+
+def merge_log(kept: list[str], new: list[str] | None) -> list[str]:
+    """Add a report's diary tail to the lines kept so far. Each report repeats some lines of the one
+    before, so only the part after the overlap is added. No overlap means lines went missing in
+    between (lost reports, or a busy X4): a "…" line marks the gap."""
+    if not new:
+        return kept
+    overlap = 0
+    for n in range(min(len(kept), len(new)), 0, -1):
+        if kept[-n:] == new[:n]:
+            overlap = n
+            break
+    gap = ["…"] if kept and not overlap else []
+    return (kept + gap + new[overlap:])[-LOG_KEEP:]
 
 
 def is_overdue(last_report: datetime | None, next_s: int | None, now: datetime, grace_s: int) -> bool | None:
@@ -112,6 +145,7 @@ class TelemetryState:
     last_seq: int | None = None
     lost: int = 0
     reports: int = 0
+    log: list[str] = field(default_factory=list)   # the X4's diary, merged from the reports' tails
 
     def apply(self, report: Report, received: datetime) -> int:
         """Take in one report. Returns how many reports were newly found missing (gaps in seq).
@@ -125,11 +159,12 @@ class TelemetryState:
         self.reports += 1
         self.last = report
         self.received = received
+        self.log = merge_log(self.log, report.log)
         return new_lost
 
     def to_dict(self) -> dict:
         return {"last": asdict(self.last), "received": self.received.isoformat() if self.received else None,
-                "last_seq": self.last_seq, "lost": self.lost, "reports": self.reports}
+                "last_seq": self.last_seq, "lost": self.lost, "reports": self.reports, "log": list(self.log)}
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "TelemetryState":
@@ -144,5 +179,7 @@ class TelemetryState:
             received = datetime.fromisoformat(d["received"]) if d.get("received") else None
         except (TypeError, ValueError):
             received = None
+        log = d.get("log")
+        log = [x for x in log if isinstance(x, str)][-LOG_KEEP:] if isinstance(log, list) else []
         return cls(last=rep, received=received, last_seq=_int(d.get("last_seq")),
-                   lost=_int(d.get("lost")) or 0, reports=_int(d.get("reports")) or 0)
+                   lost=_int(d.get("lost")) or 0, reports=_int(d.get("reports")) or 0, log=log)

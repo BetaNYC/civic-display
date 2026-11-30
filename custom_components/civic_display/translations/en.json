@@ -147,6 +147,9 @@
       "app_version": {
         "name": "App version"
       },
+      "wake_log": {
+        "name": "Wake log"
+      },
       "lost_reports": {
         "name": "Lost reports"
       }

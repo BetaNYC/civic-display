@@ -1,7 +1,7 @@
 {
   "app_id": "dispbase",
   "display_name": "X4 Display",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "author": "BetaNYC",
   "description": "One X4 screen: a picture Home Assistant draws (Civic Display), shown as the lock screen. Wakes when Home Assistant's reply says, or on the built-in schedule: every 3 minutes from 5:30 to 9 AM, every 10 minutes in the day and evening, and hourly from midnight to 5 AM.",
   "entry": "index.lua",

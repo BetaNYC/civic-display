@@ -22,7 +22,7 @@ class X4AppTest(unittest.TestCase):
 
     def test_manifest(self):
         m = json.loads((APP / "manifest.json").read_text())
-        self.assertEqual(m["version"], "0.5.0")
+        self.assertRegex(m["version"], r"^\d+\.\d+\.\d+$")
         self.assertEqual(m["lockscreen"]["interval_sec"], m["lockscreen"]["net_interval_sec"])   # KD-14
 
     def test_dry_run_with_good_urls(self):
@@ -30,10 +30,15 @@ class X4AppTest(unittest.TestCase):
         hook = "http://ha.example:8123/api/webhook/" + "a" * 64
         r = self.build({"screens": {"kitchen": {"picture_url": url, "webhook_url": hook}}})
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("dry run ok: dispkitchen 0.5.0", r.stdout)
+        version = json.loads((APP / "manifest.json").read_text())["version"]
+        self.assertIn(f"dry run ok: dispkitchen {version}", r.stdout)
         lock = (APP / "lockscreen.lua").read_text()
         self.assertIn("ha_next_s", lock)
         self.assertIn("ctx:after(50, finish)", lock)
+        # 0.6.0: the report carries the diary tail, and every report outcome is written to the diary
+        self.assertIn("log = log_tail(12)", lock)
+        for line in ("report sent seq=", "report not sent: ", "'report ' .."):
+            self.assertIn(line, lock)
         # every SCHEDULE value the app has built in must match the integration's default
         self.assertIn("{ 0, 3600 }, { 300, 600 }, { 330, 180 }, { 540, 600 }", lock)
 

@@ -210,7 +210,7 @@ class CivicDisplay:
                     reg.async_update_device(device.id, sw_version=report.version)
         hass.bus.async_fire(EVENT_REPORT, {
             "entry_id": self.entry.entry_id, "name": self.name, "received": received.isoformat(),
-            **{k: body[k] for k in FIELDS if k in body and isinstance(body[k], (str, int, float, bool, type(None)))},
+            **{k: body[k] for k in FIELDS if k != "log" and k in body and isinstance(body[k], (str, int, float, bool, type(None)))},
         })
         async_dispatcher_send(hass, SIGNAL_REPORT.format(self.entry.entry_id))
         return web.json_response({"ok": True, "next_s": self.next_wake()})

@@ -33,6 +33,7 @@ DIAG = EntityCategory.DIAGNOSTIC
 @dataclass(frozen=True, kw_only=True)
 class CivicSensorDescription(SensorEntityDescription):
     value_fn: Callable[[CivicDisplay], Any]
+    attrs_fn: Callable[[CivicDisplay], dict[str, Any]] | None = None
 
 
 SENSORS: tuple[CivicSensorDescription, ...] = (
@@ -58,6 +59,11 @@ SENSORS: tuple[CivicSensorDescription, ...] = (
                            native_unit_of_measurement=UnitOfTime.SECONDS, value_fn=lambda d: d.telemetry.last.next_s),
     CivicSensorDescription(key="wake_reason", entity_category=DIAG, value_fn=lambda d: d.telemetry.last.reason),
     CivicSensorDescription(key="app_version", entity_category=DIAG, value_fn=lambda d: d.telemetry.last.version),
+    # The X4's diary (wakes.txt), sent with each report by app 0.6.0+. State: the newest line.
+    # Attribute "lines": the last lines kept, newest last; not recorded (it changes every report).
+    CivicSensorDescription(key="wake_log", entity_category=DIAG,
+                           value_fn=lambda d: (d.telemetry.log[-1][:255] if d.telemetry.log else None),
+                           attrs_fn=lambda d: {"lines": list(d.telemetry.log)}),
     CivicSensorDescription(key="lost_reports", state_class=SensorStateClass.TOTAL_INCREASING,
                            value_fn=lambda d: d.telemetry.lost if d.telemetry.reports else None),
 )
@@ -73,6 +79,7 @@ class CivicDisplaySensor(CivicDisplayEntity, RestoreSensor):
     RestoreSensor covers the case where that storage is empty (the value from before is shown)."""
 
     entity_description: CivicSensorDescription
+    _unrecorded_attributes = frozenset({"lines"})
 
     def __init__(self, display: CivicDisplay, description: CivicSensorDescription) -> None:
         self.entity_description = description
@@ -84,6 +91,11 @@ class CivicDisplaySensor(CivicDisplayEntity, RestoreSensor):
         if self.display.telemetry.received is None:
             return self._restored
         return self.entity_description.value_fn(self.display)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        fn = self.entity_description.attrs_fn
+        return fn(self.display) if fn and self.display.telemetry.received is not None else None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

@@ -41,7 +41,11 @@ _Made-up sample data. On the X4 the picture is turned to 480×800._
   works on the home network only.
 - **Takes the X4's wake reports** on a webhook and turns them into entities:
   battery, charging, last report, download time, next wake, app version, an
-  **Overdue** alarm, and a count of lost reports.
+  **Overdue** alarm, and a count of lost reports. With X4 app 0.6.0 or newer,
+  each report also carries the screen's own diary of its last wakes, shown as
+  the **Wake log** sensor, so you can see what the screen did without plugging
+  it in. An example alert for a screen that stops checking in is in
+  [docs/examples/overdue-alert.yaml](docs/examples/overdue-alert.yaml).
 - **Tells the X4 when to wake next**, from a schedule you set in Home Assistant.
 - **A drag-and-drop layout editor** in Home Assistant's sidebar (admins only),
   with the real picture as the preview. It works from the phone app.

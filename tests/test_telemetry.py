@@ -68,3 +68,46 @@ class OverdueTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WakeLogTest(unittest.TestCase):
+    """0.6.0: the X4 sends the tail of its wakes.txt in each report, so nobody needs USB to read it."""
+
+    def test_parse_text_and_list(self):
+        r = telemetry.parse_report({**FULL, "log": "00:16:13 lock wake reason=timer\n\n00:16:18 fetch 200\n"})
+        self.assertEqual(r.log, ["00:16:13 lock wake reason=timer", "00:16:18 fetch 200"])
+        r = telemetry.parse_report({**FULL, "log": ["a", "", "b"]})
+        self.assertEqual(r.log, ["a", "b"])
+        self.assertIsNone(telemetry.parse_report(FULL).log)
+        self.assertIsNone(telemetry.parse_report({**FULL, "log": {"x": 1}}).log)
+
+    def test_parse_caps_size(self):
+        r = telemetry.parse_report({**FULL, "log": "\n".join(f"line {i} " + "x" * 400 for i in range(100))})
+        self.assertEqual(len(r.log), telemetry.LOG_LINES_PER_REPORT)
+        self.assertTrue(all(len(line) <= telemetry.LOG_LINE_CHARS for line in r.log))
+        self.assertTrue(r.log[-1].startswith("line 99 "))   # keeps the newest lines
+
+    def test_merge_overlapping_tails(self):
+        s = telemetry.TelemetryState()
+        s.apply(telemetry.parse_report({**FULL, "seq": 1, "log": "a\nb\nc"}), T0)
+        s.apply(telemetry.parse_report({**FULL, "seq": 2, "log": "b\nc\nd\ne"}), T0)
+        self.assertEqual(s.log, ["a", "b", "c", "d", "e"])
+        s.apply(telemetry.parse_report({**FULL, "seq": 3, "log": "x\ny"}), T0)   # no overlap: lines went missing
+        self.assertEqual(s.log, ["a", "b", "c", "d", "e", "…", "x", "y"])
+        s.apply(telemetry.parse_report({**FULL, "seq": 4}), T0)                  # an old app: no log, nothing changes
+        self.assertEqual(s.log[-1], "y")
+
+    def test_merge_keeps_a_bounded_history(self):
+        s = telemetry.TelemetryState()
+        for i in range(40):
+            s.apply(telemetry.parse_report({**FULL, "seq": i, "log": f"w{i}a\nw{i}b\nw{i}c"}), T0)
+        self.assertLessEqual(len(s.log), telemetry.LOG_KEEP)
+        self.assertEqual(s.log[-1], "w39c")
+
+    def test_round_trip_keeps_log(self):
+        s = telemetry.TelemetryState()
+        s.apply(telemetry.parse_report({**FULL, "log": "a\nb"}), T0)
+        back = telemetry.TelemetryState.from_dict(s.to_dict())
+        self.assertEqual(back.log, ["a", "b"])
+        self.assertEqual(back.last.log, ["a", "b"])
+        self.assertEqual(telemetry.TelemetryState.from_dict({"last": {}, "log": "not a list"}).log, [])
