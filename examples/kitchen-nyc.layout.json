@@ -1,0 +1,246 @@
+{
+  "_about": "Example Civic Display layout: weather, two transit lines and a today/tomorrow status strip, drawn landscape at 800x480 and turned for the X4. x,y = top-left in pixels (status: x is the right edge). size = font size; style = plain, bold, italic or bold italic; grey = 0 black .. 255 white; lines = how many lines a long transit text may wrap to. sources = which Home Assistant entities feed each slot: replace every sensor.example_* and weather.example_* id with your own. clock: show = always, never or when_stale; format = 12h or 24h.",
+  "font": "atkinson",
+  "clock": {
+    "show": "always",
+    "format": "12h",
+    "prefix": "as of ",
+    "stale_after_min": 15
+  },
+  "boxes": {
+    "weather": {
+      "x0": 12,
+      "y0": 54,
+      "x1": 392,
+      "y1": 372
+    },
+    "trains": {
+      "x0": 408,
+      "y0": 54,
+      "x1": 788,
+      "y1": 372
+    },
+    "311": {
+      "x0": 12,
+      "y0": 384,
+      "x1": 788,
+      "y1": 468
+    }
+  },
+  "texts": {
+    "date": {
+      "x": 20,
+      "y": 12,
+      "size": 28,
+      "grey": 0,
+      "style": "bold"
+    },
+    "status": {
+      "x": 775,
+      "y": 20,
+      "size": 18,
+      "grey": 0,
+      "style": "plain"
+    },
+    "high_label": {
+      "x": 28,
+      "y": 73,
+      "size": 25,
+      "grey": 60,
+      "style": "bold"
+    },
+    "high": {
+      "x": 20,
+      "y": 96,
+      "size": 100,
+      "grey": 0,
+      "style": "bold"
+    },
+    "low_label": {
+      "x": 213,
+      "y": 73,
+      "size": 25,
+      "grey": 60,
+      "style": "bold"
+    },
+    "low": {
+      "x": 204,
+      "y": 97,
+      "size": 98,
+      "grey": 0,
+      "style": "bold"
+    },
+    "condition": {
+      "x": 38,
+      "y": 220,
+      "size": 33,
+      "grey": 0,
+      "style": "bold"
+    },
+    "rain": {
+      "x": 38,
+      "y": 266,
+      "size": 33,
+      "grey": 0,
+      "style": "bold"
+    },
+    "now": {
+      "x": 40,
+      "y": 324,
+      "size": 25,
+      "grey": 60,
+      "style": "bold"
+    },
+    "train_letter": {
+      "x": 429,
+      "y": 78,
+      "size": 67,
+      "grey": 0,
+      "style": "bold"
+    },
+    "train_status": {
+      "x": 493,
+      "y": 85,
+      "size": 34,
+      "grey": 0,
+      "style": "bold"
+    },
+    "train_type": {
+      "x": 494,
+      "y": 130,
+      "size": 18,
+      "grey": 0,
+      "style": "bold",
+      "lines": 2
+    },
+    "train_detail": {
+      "x": 500,
+      "y": 155,
+      "size": 17,
+      "grey": 30,
+      "style": "plain",
+      "lines": 2
+    },
+    "train_notice": {
+      "x": 500,
+      "y": 129,
+      "size": 18,
+      "grey": 30,
+      "style": "plain",
+      "lines": 2
+    },
+    "headway": {
+      "x": 584,
+      "y": 64,
+      "size": 18,
+      "grey": 0,
+      "style": "bold"
+    },
+    "today_label": {
+      "x": 29,
+      "y": 400,
+      "size": 18,
+      "grey": 0,
+      "style": "bold"
+    },
+    "tomorrow_label": {
+      "x": 28,
+      "y": 430,
+      "size": 18,
+      "grey": 60,
+      "style": "bold"
+    },
+    "parking": {
+      "x": 128,
+      "y": 400,
+      "size": 18,
+      "grey": 0,
+      "style": "plain"
+    },
+    "trash": {
+      "x": 351,
+      "y": 399,
+      "size": 18,
+      "grey": 0,
+      "style": "plain"
+    },
+    "schools": {
+      "x": 556,
+      "y": 399,
+      "size": 18,
+      "grey": 0,
+      "style": "plain"
+    }
+  },
+  "spacing": {
+    "train_rows": 141
+  },
+  "values_style": {
+    "today": "bold",
+    "tomorrow_changed": "bold",
+    "tomorrow_same": "plain"
+  },
+  "sources": {
+    "weather": {
+      "kind": "weather",
+      "method": "entities",
+      "entity": "weather.example_home",
+      "hourly_hours": 16,
+      "min_mm": 0.1
+    },
+    "transit": {
+      "kind": "transit_status",
+      "method": "entities",
+      "good_word": "Good service",
+      "rows": [
+        {
+          "line": "A",
+          "detail": "sensor.example_line_1_alert",
+          "type": "sensor.example_line_1_alert_type",
+          "notices": "sensor.example_line_1_notices"
+        },
+        {
+          "line": "B",
+          "detail": "sensor.example_line_2_alert",
+          "type": "sensor.example_line_2_alert_type",
+          "notices": "sensor.example_line_2_notices"
+        }
+      ]
+    },
+    "headway": {
+      "kind": "headway",
+      "method": "entities",
+      "line": "A",
+      "threshold_min": 12,
+      "arrivals": [
+        "sensor.example_stop_next_arrival",
+        "sensor.example_stop_second_arrival",
+        "sensor.example_stop_third_arrival"
+      ]
+    },
+    "status_grid": {
+      "kind": "status_grid",
+      "method": "entities",
+      "cells": [
+        {
+          "label": "Parking",
+          "item": "parking",
+          "today": "sensor.example_parking",
+          "tomorrow": "sensor.example_parking_tomorrow"
+        },
+        {
+          "label": "Trash",
+          "item": "trash",
+          "today": "sensor.example_trash",
+          "tomorrow": "sensor.example_trash_tomorrow"
+        },
+        {
+          "label": "Schools",
+          "item": "schools",
+          "today": "sensor.example_schools",
+          "tomorrow": "sensor.example_schools_tomorrow"
+        }
+      ]
+    }
+  }
+}

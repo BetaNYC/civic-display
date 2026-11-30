@@ -1,0 +1,168 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Civic Display screen",
+        "description": "One entry per screen. Leave the layout empty to start from the bundled example, then map your own entities under Configure → Layout.\n\n{problem}",
+        "data": {
+          "name": "Name",
+          "width": "Width (landscape, before turning)",
+          "height": "Height (landscape, before turning)",
+          "rotate": "Turn the picture",
+          "format": "Picture format",
+          "layout_json": "Layout JSON (optional)"
+        },
+        "data_description": {
+          "rotate": "The X4 panel is 480×800 portrait. Clockwise turns an 800×480 layout to fit it.",
+          "layout_json": "Paste a layout, or leave it empty to use the bundled example (with placeholder entities)."
+        }
+      }
+    },
+    "error": {
+      "invalid_layout": "The layout can't be used. See the message above.",
+      "too_big": "Width and height must be 1 to 1024 pixels (the X4's limit).",
+      "name_required": "Give the screen a name."
+    },
+    "abort": {
+      "already_configured": "A screen with this name already exists."
+    },
+    "create_entry": {
+      "default": "Screen added. Picture URL (for the X4 app's `picture_url`):\n\n`{image_url}`\n\nTelemetry webhook (for `webhook_url`):\n\n`{webhook_url}`\n\nBoth contain secrets. Put them only in the X4 app's local.json, never in a shared file.\n\nYou can show these again under Configure → Show the X4's URLs."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Civic Display",
+        "menu_options": {
+          "settings": "Picture and timing",
+          "layout": "Layout and data sources",
+          "urls": "Show the X4's URLs",
+          "rotate": "Make new secrets (picture URL, webhook)"
+        }
+      },
+      "settings": {
+        "title": "Picture and timing",
+        "description": "{problem}",
+        "data": {
+          "format": "Picture format",
+          "greys": "Gray levels (PNG only)",
+          "crisp": "Crisp letter edges (4 grays)",
+          "jpeg_quality": "JPEG quality",
+          "rotate": "Turn the picture",
+          "width": "Width",
+          "height": "Height",
+          "refresh_min_s": "Redraw at least every",
+          "render_on_change": "Redraw when a mapped entity changes",
+          "debounce_s": "Wait for changes to settle",
+          "local_only": "Picture URL works only on the home network",
+          "schedule": "X4 wake schedule",
+          "overdue_grace_s": "Overdue after next wake plus"
+        },
+        "data_description": {
+          "greys": "The X4 panel shows 4 tones. 4 grays makes the PNG about half the size.",
+          "local_only": "Refuses callers that aren't on a private network (Tailscale IPv4 counts as outside). The secret token in the URL is what protects the picture.",
+          "schedule": "Start time and seconds between wakes, for example 00:00 3600, 05:30 180, 09:00 600. Each must divide the hour (30, 60, 120, 180, 240, 300, 600, 900, 1200, 1800, or 3600). Sent to the X4 in each webhook reply."
+        }
+      },
+      "layout": {
+        "title": "Layout and data sources",
+        "description": "Edit the JSON: positions in `texts` and `boxes`, entities in `sources`, and the header in `clock`.\n\n{problem}",
+        "data": {
+          "layout_json": "Layout JSON",
+          "use_example": "Replace it with the bundled example"
+        }
+      },
+      "rotate": {
+        "title": "Make new secrets",
+        "description": "The old URL stops working at once. Rebuild and reinstall the X4 app with the new URLs afterward.",
+        "data": {
+          "new_device_token": "New picture URL (device token)",
+          "new_webhook_id": "New telemetry webhook"
+        }
+      }
+    },
+    "error": {
+      "invalid_layout": "The layout can't be used. See the message above.",
+      "invalid_schedule": "The schedule can't be used. See the message above.",
+      "too_big": "Width and height must be 1 to 1024 pixels (the X4's limit)."
+    },
+    "abort": {
+      "urls": "Picture URL (for the X4 app's `picture_url`):\n\n`{image_url}`\n\nTelemetry webhook (for `webhook_url`):\n\n`{webhook_url}`\n\nBoth contain secrets. Put them only in the X4 app's local.json, never in a shared file.",
+      "rotated": "New secrets made. The screen restarts with them.\n\nPicture URL (for the X4 app's `picture_url`):\n\n`{image_url}`\n\nTelemetry webhook (for `webhook_url`):\n\n`{webhook_url}`\n\nBoth contain secrets. Put them only in the X4 app's local.json, never in a shared file.",
+      "nothing_changed": "Nothing was changed."
+    }
+  },
+  "selector": {
+    "rotate": {
+      "options": {
+        "cw": "Clockwise",
+        "ccw": "Counterclockwise",
+        "none": "Don't turn"
+      }
+    },
+    "format": {
+      "options": {
+        "png": "PNG (sharp, small)",
+        "jpeg": "JPEG"
+      }
+    },
+    "greys": {
+      "options": {
+        "4": "4 grays (X4 panel)",
+        "2": "Black and white",
+        "full": "All grays"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "voltage": {
+        "name": "Battery voltage"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "last_report": {
+        "name": "Last report"
+      },
+      "last_download": {
+        "name": "Last download time"
+      },
+      "download_status": {
+        "name": "Download status"
+      },
+      "bytes_saved": {
+        "name": "Bytes saved"
+      },
+      "next_wake": {
+        "name": "Next wake"
+      },
+      "wake_reason": {
+        "name": "Wake reason"
+      },
+      "app_version": {
+        "name": "App version"
+      },
+      "lost_reports": {
+        "name": "Lost reports"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Charging"
+      },
+      "overdue": {
+        "name": "Overdue"
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Picture"
+      }
+    }
+  }
+}

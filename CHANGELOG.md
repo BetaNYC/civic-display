@@ -1,0 +1,59 @@
+# Changelog
+
+Newest first. Integration versions are
+`custom_components/civic_display/manifest.json`; app versions are
+`x4-app/manifest.json`.
+
+## Integration 0.2.0 — 2026-11-29
+
+Phase 2 ([roadmap](docs/roadmap.md)): the layout editor moves into Home
+Assistant.
+
+- **Layout editor** as a sidebar page, **Civic Display**, for admins only. A
+  port of x4-display's port-8767 editor, with drag, nudge, size, style, gray,
+  wrap lines, grid and snap, Sample 1 and 2 text, Save to screen, and Undo last
+  save. The preview is the real renderer's output with the screen's own options.
+- **Websocket commands** `civic_display/screens`, `layout`, `preview`, `save`,
+  and `undo`, all admin only.
+- **The editor can only move things.** It keeps `sources` and `clock` from the
+  saved layout and refuses added or removed items. Save refuses a layout that
+  doesn't draw with live data.
+- **Undo** keeps the layout from before the last save in the entry's options
+  (`layout_prev`). Undo swaps the two, so a second Undo is a redo.
+- **Narrow screens:** below 1150 px of page width the preview goes on top at
+  full width.
+- **Icon** shipped in the integration (`brand/`, Home Assistant 2026.3+).
+- **Fixed:** Configure → Picture and timing showed an empty "Error". A number
+  field had an empty unit, which Home Assistant refuses, so the whole form
+  failed.
+- **Fixed:** the X4's app version is written to the device without the lookup
+  Home Assistant deprecates for 2027.8.
+- **Checks on GitHub:** tests, the privacy check, `hassfest`, and the HACS check
+  on every push.
+
+## Integration 0.1.0 and X4 app 0.5.0 — 2026-11-29
+
+Phase 1: Home Assistant draws the picture and serves it, so no other computer is
+needed.
+
+- **Drawing inside Home Assistant.** The x4-display kitchen renderer, ported to
+  a pure function. Same picture, byte for byte, for the same data and time
+  (tested against the old renderer). Draws every 2 minutes and 5 seconds after a
+  shown entity changes. Keeps the last good picture on any error.
+- **Picture URL** per screen with a secret token, home network only by default,
+  `no-cache`, ETag, and 304.
+- **Telemetry webhook** per screen, answering `{"ok": true, "next_s": N}`.
+  Entities: battery, charging, voltage, temperature, last report, last download
+  time, download status, bytes saved, next wake, wake reason, app version, lost
+  reports, and overdue. Event `civic_display_report`.
+- **Image entity** per screen.
+- **One config entry per screen**, with an options menu: picture and timing,
+  layout and data sources, show the X4's URLs, and make new secrets.
+- **Data sources** mapped to your own entities (weather, transit status,
+  headway, and today/tomorrow grid). No location in the code.
+- **Header clock** optional: always, never, or only when the data is old; 12- or
+  24-hour.
+- **Atkinson Hyperlegible** bundled (SIL OFL). Helvetica dropped.
+- **X4 app 0.5.0:** the URLs come from a local, gitignored build file; uses the
+  wake time Home Assistant sends back, if any (set late, guarded); otherwise
+  identical to 0.4.3.

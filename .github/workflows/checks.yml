@@ -1,0 +1,41 @@
+# Runs on every push and pull request. Three checks:
+#   tests    - the pure Python tests (drawing, data sources, layout, schedule, telemetry, X4 app build)
+#   hassfest - Home Assistant's own checker for an integration's manifest, strings and structure
+#   hacs     - the HACS checker, so the repo can be added to HACS as a custom repository
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"   # what Home Assistant 2026.11 runs
+      - run: pip install "pillow==13.0.0"   # the Pillow Home Assistant 2026.11 and 2026.12 ship
+      - run: python -m unittest discover -s tests -v
+      - run: python scripts/privacy-check.py
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          # brand images ship inside the integration (custom_components/civic_display/brand/, HA 2026.3+),
+          # not in the home-assistant/brands repo
+          ignore: brands

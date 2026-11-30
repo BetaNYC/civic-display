@@ -1,0 +1,93 @@
+"""Telemetry sensors, one set per screen, filled by the X4's wake reports (webhook)."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import (
+    RestoreSensor,
+    SensorDeviceClass,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfElectricPotential,
+    UnitOfInformation,
+    UnitOfTemperature,
+    UnitOfTime,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import SIGNAL_REPORT
+from .display import CivicDisplay
+from .entity import CivicDisplayEntity
+
+DIAG = EntityCategory.DIAGNOSTIC
+
+
+@dataclass(frozen=True, kw_only=True)
+class CivicSensorDescription(SensorEntityDescription):
+    value_fn: Callable[[CivicDisplay], Any]
+
+
+SENSORS: tuple[CivicSensorDescription, ...] = (
+    CivicSensorDescription(key="battery", device_class=SensorDeviceClass.BATTERY, native_unit_of_measurement=PERCENTAGE,
+                           state_class=SensorStateClass.MEASUREMENT, value_fn=lambda d: d.telemetry.last.percent),
+    CivicSensorDescription(key="voltage", device_class=SensorDeviceClass.VOLTAGE, entity_category=DIAG,
+                           native_unit_of_measurement=UnitOfElectricPotential.MILLIVOLT,
+                           state_class=SensorStateClass.MEASUREMENT, value_fn=lambda d: d.telemetry.last.voltage_mv),
+    CivicSensorDescription(key="temperature", device_class=SensorDeviceClass.TEMPERATURE, entity_category=DIAG,
+                           native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+                           state_class=SensorStateClass.MEASUREMENT, value_fn=lambda d: d.telemetry.last.temperature_c),
+    CivicSensorDescription(key="last_report", device_class=SensorDeviceClass.TIMESTAMP,
+                           value_fn=lambda d: d.telemetry.received),
+    CivicSensorDescription(key="last_download", device_class=SensorDeviceClass.DURATION, entity_category=DIAG,
+                           native_unit_of_measurement=UnitOfTime.MILLISECONDS,
+                           state_class=SensorStateClass.MEASUREMENT, value_fn=lambda d: d.telemetry.last.fetch_ms),
+    CivicSensorDescription(key="download_status", entity_category=DIAG,
+                           value_fn=lambda d: d.telemetry.last.fetch_status),
+    CivicSensorDescription(key="bytes_saved", device_class=SensorDeviceClass.DATA_SIZE, entity_category=DIAG,
+                           native_unit_of_measurement=UnitOfInformation.BYTES,
+                           state_class=SensorStateClass.MEASUREMENT, value_fn=lambda d: d.telemetry.last.saved_bytes),
+    CivicSensorDescription(key="next_wake", device_class=SensorDeviceClass.DURATION, entity_category=DIAG,
+                           native_unit_of_measurement=UnitOfTime.SECONDS, value_fn=lambda d: d.telemetry.last.next_s),
+    CivicSensorDescription(key="wake_reason", entity_category=DIAG, value_fn=lambda d: d.telemetry.last.reason),
+    CivicSensorDescription(key="app_version", entity_category=DIAG, value_fn=lambda d: d.telemetry.last.version),
+    CivicSensorDescription(key="lost_reports", state_class=SensorStateClass.TOTAL_INCREASING,
+                           value_fn=lambda d: d.telemetry.lost if d.telemetry.reports else None),
+)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    display: CivicDisplay = entry.runtime_data
+    async_add_entities(CivicDisplaySensor(display, desc) for desc in SENSORS)
+
+
+class CivicDisplaySensor(CivicDisplayEntity, RestoreSensor):
+    """Reads the screen's telemetry. The telemetry is saved to HA storage, so it survives restarts;
+    RestoreSensor covers the case where that storage is empty (the value from before is shown)."""
+
+    entity_description: CivicSensorDescription
+
+    def __init__(self, display: CivicDisplay, description: CivicSensorDescription) -> None:
+        self.entity_description = description
+        self._setup(display, description.key)
+        self._restored: Any = None
+
+    @property
+    def native_value(self) -> Any:
+        if self.display.telemetry.received is None:
+            return self._restored
+        return self.entity_description.value_fn(self.display)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self.display.telemetry.received is None and (last := await self.async_get_last_sensor_data()):
+            self._restored = last.native_value
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, SIGNAL_REPORT.format(self.display.entry.entry_id), self.async_write_ha_state))

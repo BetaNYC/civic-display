@@ -1,0 +1,10 @@
+{
+  "_about": "Copy to local.json (gitignored) and fill in. Get both URLs from Home Assistant: Settings > Devices & services > Civic Display > Configure > Show the X4's URLs. They contain secrets: never commit local.json.",
+  "packer": "~/Code/touch-licorice-apps/xtpack.py",
+  "screens": {
+    "kitchen": {
+      "picture_url": "http://homeassistant.local:8123/api/civic_display/PASTE-DEVICE-TOKEN/image.png",
+      "webhook_url": "http://homeassistant.local:8123/api/webhook/PASTE-WEBHOOK-ID"
+    }
+  }
+}
