@@ -19,6 +19,9 @@ the X4's diary had no line about them.
   `report <status> seq=N`, or `report not sent: <why>` to the diary.
 - **More time for the report.** The app asks the X4 for more time before sending
   the report, as it already did before a download.
+- **Last picture download** sensor: when the screen last fetched its picture, as
+  Home Assistant saw it (with the reply: 200, 304, or 503). It needs no wake
+  report, so it still shows whether the screen woke when reports go missing.
 - **Example alert** for a screen that stops checking in:
   `docs/examples/overdue-alert.yaml`.
 

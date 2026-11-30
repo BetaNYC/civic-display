@@ -34,6 +34,7 @@ DIAG = EntityCategory.DIAGNOSTIC
 class CivicSensorDescription(SensorEntityDescription):
     value_fn: Callable[[CivicDisplay], Any]
     attrs_fn: Callable[[CivicDisplay], dict[str, Any]] | None = None
+    from_report: bool = True   # False: Home Assistant knows it itself, no wake report needed
 
 
 SENSORS: tuple[CivicSensorDescription, ...] = (
@@ -59,6 +60,10 @@ SENSORS: tuple[CivicSensorDescription, ...] = (
                            native_unit_of_measurement=UnitOfTime.SECONDS, value_fn=lambda d: d.telemetry.last.next_s),
     CivicSensorDescription(key="wake_reason", entity_category=DIAG, value_fn=lambda d: d.telemetry.last.reason),
     CivicSensorDescription(key="app_version", entity_category=DIAG, value_fn=lambda d: d.telemetry.last.version),
+    # When the screen last fetched its picture, as Home Assistant saw it (not from a report).
+    CivicSensorDescription(key="last_picture_download", device_class=SensorDeviceClass.TIMESTAMP,
+                           from_report=False, value_fn=lambda d: d.last_served,
+                           attrs_fn=lambda d: {"status": d.last_served_status}),
     # The X4's diary (wakes.txt), sent with each report by app 0.6.0+. State: the newest line.
     # Attribute "lines": the last lines kept, newest last; not recorded (it changes every report).
     CivicSensorDescription(key="wake_log", entity_category=DIAG,
@@ -88,18 +93,24 @@ class CivicDisplaySensor(CivicDisplayEntity, RestoreSensor):
 
     @property
     def native_value(self) -> Any:
-        if self.display.telemetry.received is None:
+        if self.entity_description.from_report and self.display.telemetry.received is None:
             return self._restored
-        return self.entity_description.value_fn(self.display)
+        value = self.entity_description.value_fn(self.display)
+        if value is None and not self.entity_description.from_report:
+            return self._restored   # after a restart, until the screen fetches again
+        return value
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         fn = self.entity_description.attrs_fn
-        return fn(self.display) if fn and self.display.telemetry.received is not None else None
+        if not fn or (self.entity_description.from_report and self.display.telemetry.received is None):
+            return None
+        return fn(self.display)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        if self.display.telemetry.received is None and (last := await self.async_get_last_sensor_data()):
+        if (last := await self.async_get_last_sensor_data()) and (
+                self.display.telemetry.received is None or not self.entity_description.from_report):
             self._restored = last.native_value
         self.async_on_remove(async_dispatcher_connect(
             self.hass, SIGNAL_REPORT.format(self.display.entry.entry_id), self.async_write_ha_state))

@@ -73,6 +73,10 @@ class CivicDisplay:
         self.picture_time = None           # when the current picture was drawn (UTC)
         self.boxes: dict = {}
         self.last_error: str | None = None
+        # Seen from Home Assistant's side: when the screen last fetched its picture. Works even when
+        # its wake reports don't arrive, so "did it wake?" never depends on the report alone.
+        self.last_served = None            # UTC
+        self.last_served_status: int | None = None
         self._slot_notes: dict[str, str | None] = {}
         self.telemetry = TelemetryState()
         self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
@@ -183,6 +187,14 @@ class CivicDisplay:
                 self.picture_time = dt_util.utcnow()
                 self.boxes = boxes
                 async_dispatcher_send(self.hass, SIGNAL_PICTURE.format(self.entry.entry_id))
+
+    @callback
+    def note_download(self, status: int, remote: str | None) -> None:
+        """The picture URL was fetched (200, 304, or 503 before the first drawing)."""
+        self.last_served = dt_util.utcnow()
+        self.last_served_status = status
+        _LOGGER.debug("%s: picture fetched by %s: %s", self.name, remote, status)
+        async_dispatcher_send(self.hass, SIGNAL_REPORT.format(self.entry.entry_id))
 
     # ------------------------------------------------------------ telemetry webhook
 
