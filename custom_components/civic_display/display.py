@@ -77,6 +77,7 @@ class CivicDisplay:
         # its wake reports don't arrive, so "did it wake?" never depends on the report alone.
         self.last_served = None            # UTC
         self.last_served_status: int | None = None
+        self.last_served_by: str | None = None   # the caller's address: the screen, or someone testing the URL
         self._slot_notes: dict[str, str | None] = {}
         self.telemetry = TelemetryState()
         self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
@@ -193,6 +194,7 @@ class CivicDisplay:
         """The picture URL was fetched (200, 304, or 503 before the first drawing)."""
         self.last_served = dt_util.utcnow()
         self.last_served_status = status
+        self.last_served_by = remote
         _LOGGER.debug("%s: picture fetched by %s: %s", self.name, remote, status)
         async_dispatcher_send(self.hass, SIGNAL_REPORT.format(self.entry.entry_id))
 

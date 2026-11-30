@@ -66,9 +66,6 @@ class OverdueTest(unittest.TestCase):
         self.assertTrue(f(T0, 180, at, 120))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class WakeLogTest(unittest.TestCase):
     """0.6.0: the X4 sends the tail of its wakes.txt in each report, so nobody needs USB to read it."""
@@ -111,3 +108,7 @@ class WakeLogTest(unittest.TestCase):
         self.assertEqual(back.log, ["a", "b"])
         self.assertEqual(back.last.log, ["a", "b"])
         self.assertEqual(telemetry.TelemetryState.from_dict({"last": {}, "log": "not a list"}).log, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

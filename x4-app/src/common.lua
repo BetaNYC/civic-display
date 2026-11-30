@@ -38,12 +38,14 @@ end
 
 -- 0.6.0: the last n lines of wakes.txt, sent inside each report so Home Assistant keeps the diary
 -- (no more USB mode to find out what the X4 did). About 12 short lines: well under 1 KB.
+-- Sent as a list of lines, not one text with line breaks: nothing in it needs escaping, so the
+-- report's JSON stays valid even if the host's encoder handles "\n" badly.
 local function log_tail(n)
   local lines = {}
   for l in (read('wakes.txt') or ''):gmatch('[^\n]+') do lines[#lines + 1] = l end
   local out = {}
   for i = math.max(1, #lines - n + 1), #lines do out[#out + 1] = lines[i] end
-  return table.concat(out, '\n')
+  return out
 end
 
 -- fetch into the slot not on screen; only a whole 200 moves the pointer, so a failed fetch keeps the last good picture
@@ -128,7 +130,9 @@ local function report_battery(done)
     end)
   end)
   local sent = ok and job ~= nil
-  wlog(sent and ('report sent seq=' .. seq) or ('report not sent: ' .. tostring(job)))
+  -- the host's error text goes to Home Assistant with the diary: blank out any URL (it carries a secret)
+  wlog(sent and ('report sent seq=' .. seq) or
+    ('report not sent: ' .. tostring(job):gsub('https?://%S+', '<url>'):sub(1, 80)))
   return sent
 end
 

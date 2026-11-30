@@ -15,7 +15,7 @@ the X4's diary had no line about them.
   a `…` line marks a gap) and keeps 60 lines in a new **Wake log** sensor: the
   newest line as its state, all lines in its `lines` attribute, which is not
   recorded. Reports from older apps are unchanged.
-- **Every report leaves a trace.** The app now writes `report sent seq=N`,
+- **Reports leave a trace.** The app now writes `report sent seq=N`,
   `report <status> seq=N`, or `report not sent: <why>` to the diary.
 - **More time for the report.** The app asks the X4 for more time before sending
   the report, as it already did before a download.

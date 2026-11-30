@@ -37,6 +37,7 @@ class X4AppTest(unittest.TestCase):
         self.assertIn("ctx:after(50, finish)", lock)
         # 0.6.0: the report carries the diary tail, and every report outcome is written to the diary
         self.assertIn("log = log_tail(12)", lock)
+        self.assertIn("return out\n", lock)   # a list of lines, not one text with line breaks
         for line in ("report sent seq=", "report not sent: ", "'report ' .."):
             self.assertIn(line, lock)
         # every SCHEDULE value the app has built in must match the integration's default
