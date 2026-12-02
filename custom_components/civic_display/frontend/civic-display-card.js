@@ -1,7 +1,7 @@
 // Civic Display dashboard card: the screen's words as a live text card, in the screen's font and type.
 //
 //   type: custom:civic-display-card
-//   entity: image.kitchen_picture      # any entity of the screen; the Picture entity is best
+//   entity: image.kitchen_picture      # the screen's Picture (or Upright picture) entity
 //   theme: paper                       # paper (white, like the screen) or dashboard (your theme's colors)
 //
 // Loaded on every dashboard by the integration (no resource to add). The words come from
@@ -44,7 +44,7 @@ const STYLE = `
   .hl .t.big{line-height:1;letter-spacing:-0.02em;white-space:nowrap}
   .wx .cond{margin-top:calc(16 * var(--u))}
   .wx .now{margin-top:calc(14 * var(--u))}
-  .row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 calc(16 * var(--u));align-items:start}
+  .row{display:grid;grid-template-columns:fit-content(30%) minmax(0,1fr);gap:0 calc(16 * var(--u));align-items:start}
   .row + .row{margin-top:calc(22 * var(--u))}
   .row .letter{line-height:1;min-width:1ch}
   .row .lines > * + *{margin-top:calc(4 * var(--u))}
@@ -52,6 +52,7 @@ const STYLE = `
   .grid{grid-column:1/-1;display:grid;grid-template-columns:auto repeat(var(--n),auto);justify-content:start;
     gap:calc(6 * var(--u)) calc(28 * var(--u));padding-top:calc(10 * var(--u));padding-bottom:calc(10 * var(--u))}
   .grid .cells{display:contents}
+  .grid > .t{grid-column:1}
   .cell{display:flex;flex-wrap:wrap;white-space:pre-wrap}
   .msg{padding:16px;font-family:system-ui,sans-serif}
   /* narrow (a phone, or a small grid cell): one column, so every box gets the full width */
@@ -66,12 +67,12 @@ class CivicDisplayCard extends HTMLElement {
   static getConfigForm() {
     return {
       schema: [
-        { name: "entity", required: true, selector: { entity: { filter: { integration: "civic_display" } } } },
+        { name: "entity", required: true, selector: { entity: { filter: { integration: "civic_display", domain: "image" } } } },
         { name: "theme", selector: { select: { mode: "dropdown", options: [
           { value: "paper", label: "Paper (white, like the screen)" },
           { value: "dashboard", label: "Dashboard (your theme's colors)" }] } } },
       ],
-      computeLabel: (s) => ({ entity: "Screen (any of its entities)", theme: "Colors" })[s.name],
+      computeLabel: (s) => ({ entity: "Screen (its Picture entity)", theme: "Colors" })[s.name],
     };
   }
 
@@ -82,7 +83,7 @@ class CivicDisplayCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !config.entity) throw new Error("Pick one of the screen's entities (its Picture entity is best).");
+    if (!config || !config.entity) throw new Error("Pick the screen's Picture entity.");
     const theme = config.theme || "paper";
     if (!["paper", "dashboard"].includes(theme)) throw new Error("theme must be paper or dashboard");
     const changed = !this._config || this._config.entity !== config.entity;
@@ -107,7 +108,7 @@ class CivicDisplayCard extends HTMLElement {
     document.fonts?.ready.then(() => this._fitBig());
   }
 
-  disconnectedCallback() { this._ro?.disconnect(); }
+  disconnectedCallback() { this._ro?.disconnect(); clearTimeout(this._retry); }
 
   _fitBig() {
     for (const el of this.shadowRoot?.querySelectorAll(".t.big") || []) {
@@ -117,10 +118,12 @@ class CivicDisplayCard extends HTMLElement {
     }
   }
 
-  // Ask again when the screen draws a new picture (its entity's state changes), not on every HA update.
+  // Ask again when the screen draws a new picture. A Picture entity's state is the time of its
+  // last drawing; its attributes (a token HA renews every 5 minutes) don't matter here.
   _maybeFetch() {
-    const st = this._hass?.states?.[this._config?.entity];
-    const key = st ? `${st.entity_id}|${st.state}|${st.last_updated}` : `missing|${this._config?.entity}`;
+    if (!this._config || !this._hass) return;
+    const st = this._hass.states?.[this._config.entity];
+    const key = st ? `${st.entity_id}|${st.state}` : `missing|${this._config.entity}`;
     if (key === this._key) return;
     this._key = key;
     this._fetch();
@@ -136,6 +139,8 @@ class CivicDisplayCard extends HTMLElement {
     } catch (err) {
       if (asked !== this._key) return;
       this._error = err?.message || String(err);
+      clearTimeout(this._retry);   // try again in 30 s (a dropped connection, a reload in progress)
+      this._retry = setTimeout(() => { if (this._key === asked) { this._key = null; this._maybeFetch(); } }, 30000);
     }
     this._render();
   }
@@ -165,7 +170,7 @@ class CivicDisplayCard extends HTMLElement {
     const S = card.styles || {};
     const w = card.words || {};
     const t = (item, text, cls) => this._t(S, item, esc(text), cls);
-    const [cw, ct] = card.columns || [1, 1];
+    const [cw, ct] = (card.columns || [1, 1]).map((v) => Math.max(1, Number(v) || 1));
     const status = w.status ? this._t({ status: { ...S.status, ...(w.status_style ? { style: w.status_style } : {}),
       ...(w.status_grey != null ? { grey: w.status_grey } : {}) } }, "status", esc(w.status)) : "";
     const wx = w.weather || {};
@@ -180,6 +185,7 @@ class CivicDisplayCard extends HTMLElement {
     const n = Math.max(1, ...rows.map((r) => r.cells.length));
     const grid = rows.map((r) => {
       const cells = r.cells.map((c) => {
+        if (c.value == null) return `<div class="cell"></div>`;   // no entity for it: keep the column
         const base = S[c.item] || { size: 18, style: "plain", grey: 0 };
         const label = this._t(S, c.item, esc(`${c.label}: `), "lbl");
         const value = this._t({ v: { ...base, style: c.style, grey: 0 } }, "v", esc(c.value), "val");

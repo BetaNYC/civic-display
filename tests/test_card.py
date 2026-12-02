@@ -83,6 +83,22 @@ class WordsTest(unittest.TestCase):
             self.assertIn(item, boxes)
 
 
+    def test_a_cell_with_no_tomorrow_keeps_its_column(self):
+        cells = [sources.GridCell("Parking", "parking", "In Effect", None),
+                 sources.GridCell("Trash", "trash", "On Schedule", "Delayed")]
+        data = {"status_grid": sources.SourceResult(cells)}
+        today, tomorrow = renderer.words(self.L, data, NOON)["grid"]
+        self.assertEqual([c["value"] for c in tomorrow["cells"]], [None, "Delayed"])
+        self.assertEqual(len(today["cells"]), len(tomorrow["cells"]))
+        renderer.render(self.L, data, NOON, {})   # the picture skips it, as before
+
+    def test_text_is_passed_through_as_text(self):
+        """The card escapes it; words() must not change it (no HTML is built here)."""
+        rows = [sources.TransitRow("<b>A</b>", "disrupted", ["<script>"], "Tom & Jerry <i>")]
+        w = renderer.words(self.L, {"transit": sources.SourceResult(rows)}, NOON)
+        self.assertEqual((w["trains"][0]["line"], w["trains"][0]["detail"]), ("<b>A</b>", "Tom & Jerry <i>"))
+
+
 class CardModelTest(unittest.TestCase):
     def test_model_is_json_and_carries_the_layout_type(self):
         L = layout.example()
@@ -110,7 +126,12 @@ class CardFileTest(unittest.TestCase):
         self.assertIn('customElements.define(CARD, CivicDisplayCard)', js)
         self.assertIn('"civic_display/card"', js)
         self.assertIn(f"const MODEL_VERSION = {card.VERSION};", js)   # card and integration agree
-        self.assertNotIn("innerHTML = `${", js.replace("innerHTML = `${head}", ""))   # all HTML goes through esc()
+        # every value reaches the page through esc() or a number: no raw ${w.…} or ${r.…} in the HTML
+        import re
+        found = re.findall(r"\$\{(?:w|r|c|wx|this\._data)\.[a-z_]+\}", js)
+        # ${c.label} sits inside esc(`...`); ${r.row} only picks a style key, it is never shown
+        self.assertEqual(sorted(found), ["${c.label}", "${r.row}"])
+        self.assertIn("esc(`${c.label}: `)", js)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_card_file_parses(self):

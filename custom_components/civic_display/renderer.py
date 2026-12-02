@@ -239,7 +239,7 @@ def words(layout: dict, data: dict, now: datetime) -> dict:
              "status": {"good": "Good service", "disrupted": "Not normal"}.get(row.status, "No data"),
              "type": None, "detail": None, "notice": None}
         if row.status == "disrupted":
-            t["type"] = pretty_types(SEP.join(row.kind), 200) if row.kind else None
+            t["type"] = pretty_types(SEP.join(row.kind), 200) if row.kind else None   # "" still takes its line
             t["detail"] = row.detail or ""
         elif row.status == "good" and row.notices:
             t["notice"] = "Notice: " + pretty_types(SEP.join(row.notices), 200)
@@ -262,7 +262,8 @@ def words(layout: dict, data: dict, now: datetime) -> dict:
             if cell.item not in items:
                 continue
             raw = cell.today if r == 0 else cell.tomorrow
-            if raw is None:
+            if raw is None:   # no entity for it: nothing drawn, but the card keeps the column
+                out.append({"item": cell.item, "label": cell.label, "value": None, "style": None})
                 continue
             v = raw.title()
             if r == 0:
@@ -311,7 +312,7 @@ def draw(layout: dict, data: dict, now: datetime, width: int = 800, height: int 
         c.put("train_status", row["status"], dy=dy)
         if row["state"] == "disrupted":
             extra = 0
-            if row["type"]:   # the details move down when the type wraps to a second line
+            if row["type"] is not None:   # the details move down when the type wraps to a second line
                 extra = c.put_fit("train_type", row["type"], dy=dy)
             c.put_fit("train_detail", row["detail"], dy=dy + extra)
         elif row["notice"]:
@@ -325,6 +326,8 @@ def draw(layout: dict, data: dict, now: datetime, width: int = 800, height: int 
     for r, row in enumerate(say["grid"]):
         c.put(f"{row['row']}_label", row["label"])
         for cell in row["cells"]:
+            if cell["value"] is None:
+                continue
             lbl = f"{cell['label']}: "
             c.put(cell["item"], lbl, dy=r * row2)
             t = TX[cell["item"]]

@@ -95,11 +95,11 @@ signed-in user:
 `frontend/civic-display-card.js` is loaded on every dashboard with
 `frontend.add_extra_js_url`, so nobody adds a resource by hand. The font files
 are served from `/civic_display_fonts/` (public; SIL OFL). The card asks
-`civic_display/card` with any entity of the screen and gets back what the last
+`civic_display/card` with the screen's Picture entity (any of its entities works) and gets back what the last
 drawing said: the words from `renderer.words()` plus the layout's sizes,
 styles, grays, and the weather/trains column split (`card.py`). It asks again
 only when that entity's state changes, which for the Picture entity means a new
-drawing. The command is not admin only, because dashboards are for everyone in
+drawing (not when its access token is renewed), and 30 seconds after an error. The command is not admin only, because dashboards are for everyone in
 the house. It checks read access to the entity it is given and sends only words
 already on the screen.
 

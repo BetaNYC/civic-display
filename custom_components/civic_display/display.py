@@ -237,8 +237,12 @@ class CivicDisplay:
 def draw_all(layout: dict, data: dict, now, options: dict) -> tuple[bytes, bytes, dict, dict]:
     """In the executor: the X4's picture, the upright copy, the boxes, and the card's words."""
     picture, upright, boxes = renderer.render_all(layout, data, now, options)
-    said = renderer.words(layout, data, now)
-    return picture, upright, boxes, card.model(layout, said, int(options.get("width", 800)))
+    try:   # the card must never stop the screen's picture
+        model = card.model(layout, renderer.words(layout, data, now), int(options.get("width", 800)))
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Dashboard card data failed; the picture is fine")
+        model = None
+    return picture, upright, boxes, model
 
 
 async def async_load_layout(hass: HomeAssistant, entry: ConfigEntry) -> dict:

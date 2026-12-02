@@ -176,13 +176,14 @@ big enough to read.
 
 ```yaml
 type: custom:civic-display-card
-entity: image.kitchen_picture   # any of the screen's entities
+entity: image.kitchen_picture   # the screen's Picture entity
 theme: paper                    # paper (white, like the screen) or dashboard (your theme's colors)
 ```
 
 The card loads by itself: there is no resource to add and no extra install. It
 is also in the card picker as "Civic Display". It updates each time the screen
 gets a new picture, so the card and the screen always say the same thing.
+It needs iOS 16 or newer on an iPhone or iPad (it sizes text to the card's width).
 
 ## The X4 app
 
