@@ -57,9 +57,16 @@ const STYLE = `
   .msg{padding:16px;font-family:system-ui,sans-serif}
   /* narrow (a phone, or a small grid cell): one column, so every box gets the full width */
   @container (max-width: 520px){
-    .x4{--u:calc(100cqw / (var(--w) * 0.55));grid-template-columns:minmax(0,1fr)}
-    .grid{grid-template-columns:auto minmax(0,1fr)}
-    .grid .cells{display:flex;flex-direction:column;gap:calc(2 * var(--u))}
+    /* a little smaller than full width, and tighter, so a phone shows it all without much scrolling */
+    .x4{--u:calc(100cqw / (var(--w) * 0.68));grid-template-columns:minmax(0,1fr);gap:calc(10 * var(--u))}
+    .box{padding:calc(10 * var(--u)) calc(14 * var(--u))}
+    .wx .cond{margin-top:calc(8 * var(--u))}
+    .wx .now{margin-top:calc(8 * var(--u))}
+    .row + .row{margin-top:calc(10 * var(--u))}
+    .hw{margin-top:calc(8 * var(--u))}
+    /* each row's cells run on one line and wrap, instead of one cell per line */
+    .grid{grid-template-columns:auto minmax(0,1fr);row-gap:calc(8 * var(--u))}
+    .grid .cells{display:flex;flex-wrap:wrap;gap:0 calc(18 * var(--u))}
   }
 `;
 
