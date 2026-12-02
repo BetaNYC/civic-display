@@ -47,6 +47,9 @@ _Made-up sample data. On the X4 the picture is turned to 480×800._
   it in. An example alert for a screen that stops checking in is in
   [docs/examples/overdue-alert.yaml](docs/examples/overdue-alert.yaml).
 - **Tells the X4 when to wake next**, from a schedule you set in Home Assistant.
+- **Shows the screen on your dashboards**, two ways: an **Upright picture**
+  entity (the same picture, the right way up) and a **live text card** in the
+  screen's font. See [On a dashboard](#on-a-dashboard).
 - **A drag-and-drop layout editor** in Home Assistant's sidebar (admins only),
   with the real picture as the preview. It works from the phone app.
 - **One entry per screen**, so a second screen is just "Add integration" again.
@@ -147,6 +150,39 @@ the hour (the X4 lines its wakes up on the clock).
 
 The header **clock** is set in the layout's `clock` block: `show` = `always`,
 `never` or `when_stale` (only when the data is old), `format` = `12h` or `24h`.
+
+## On a dashboard
+
+Each screen has two picture entities:
+
+- **Picture** is exactly what the X4 downloads. It is turned to fit the X4's
+  tall panel, so it looks sideways in a browser.
+- **Upright picture** is the same drawing the right way up. Use this one.
+
+A plain picture card is enough. Tap opens it the right way up, too:
+
+```yaml
+type: picture-entity
+entity: image.kitchen_upright_picture
+show_name: false
+show_state: false
+```
+
+The **Civic Display card** shows the same words as live text, in the screen's
+font (Atkinson Hyperlegible). Its sizes, bold and grays come from your layout,
+so a change in the layout editor shows up in the card too. On a wide card it
+matches the screen. On a phone it stacks into one column, so the text stays
+big enough to read.
+
+```yaml
+type: custom:civic-display-card
+entity: image.kitchen_picture   # any of the screen's entities
+theme: paper                    # paper (white, like the screen) or dashboard (your theme's colors)
+```
+
+The card loads by itself: there is no resource to add and no extra install. It
+is also in the card picker as "Civic Display". It updates each time the screen
+gets a new picture, so the card and the screen always say the same thing.
 
 ## The X4 app
 

@@ -168,6 +168,9 @@
     "image": {
       "picture": {
         "name": "Picture"
+      },
+      "upright_picture": {
+        "name": "Upright picture"
       }
     }
   }

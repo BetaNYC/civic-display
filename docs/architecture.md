@@ -40,8 +40,9 @@ _Diagram drafted with Claude Code and reviewed by a person._
 
 | File                                        | Home Assistant? | What it does                                                                                                                                                                                                 |
 | ------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `renderer.py`                               | no              | `render(layout, data, now, options) -> (bytes, boxes)`. Draws the 800×480 landscape picture with Pillow, turns it, reduces the grays, and encodes PNG or JPEG. Ported from x4-display's `render/kitchen.py`. |
+| `renderer.py`                               | no              | `words(layout, data, now)` (every word on the screen), then `render(layout, data, now, options) -> (bytes, boxes)`; `render_all` also returns the upright copy. Draws the 800×480 landscape picture with Pillow, turns it, reduces the grays, and encodes PNG or JPEG. Ported from x4-display's `render/kitchen.py`. |
 | `sources.py`                                | no              | Turns HA states into small fixed shapes per slot (`Weather`, `TransitRow`, `Headway`, `GridCell`). Also `watched_entities()` and made-up sample data.                                                        |
+| `card.py`                                   | no              | The dashboard card's data: `renderer.words()` plus the layout's sizes, styles, grays, and column split. |
 | `layout.py`                                 | no              | Checks a layout before it is saved or drawn; loads the bundled example.                                                                                                                                      |
 | `schedule.py`                               | no              | Parses the wake schedule and computes `next_s`.                                                                                                                                                              |
 | `telemetry.py`                              | no              | Parses a wake report; keeps the last report, seq gaps (lost reports), and the overdue math.                                                                                                                  |
@@ -49,8 +50,9 @@ _Diagram drafted with Claude Code and reviewed by a person._
 | `http.py`                                   | yes             | The picture URL view.                                                                                                                                                                                        |
 | `sensor.py`, `binary_sensor.py`, `image.py` | yes             | The entities, all on one HA device per screen.                                                                                                                                                               |
 | `config_flow.py`                            | yes             | Add a screen; options menu (settings, layout, show URLs, and new secrets).                                                                                                                                   |
-| `websocket.py`                              | yes             | The layout editor's commands: screens, layout, preview, save, and undo. All admin only.                                                                                                                      |
-| `frontend/civic-display-panel.js`           | —               | The layout editor page (a plain web component, no build step).                                                                                                                                               |
+| `websocket.py`                              | yes             | The layout editor's commands (screens, layout, preview, save, undo; admin only) and the card's `card` command (any signed-in user with read access).                                                                                                                      |
+| `frontend/civic-display-panel.js`           | —               | The layout editor page (a plain web component, no build step).
+| `frontend/civic-display-card.js`            | —               | The dashboard card, `custom:civic-display-card` (a plain web component, no build step).                                                                                                                                               |
 | `brand/`                                    | —               | The integration's icon (Home Assistant 2026.3+ reads it from here).                                                                                                                                          |
 | `x4-app/`                                   | —               | The X4 Lua app and its build script.                                                                                                                                                                         |
 
@@ -87,6 +89,22 @@ signed-in user:
 | `civic_display/preview` | `entry_id`, `layout`, `sample` (0, 1, 2) | the picture as a data URL, `boxes`, `bytes` |
 | `civic_display/save`    | `entry_id`, `layout`                     | the saved layout, `has_prev`                |
 | `civic_display/undo`    | `entry_id`                               | the layout put back, `has_prev`             |
+
+## The dashboard card
+
+`frontend/civic-display-card.js` is loaded on every dashboard with
+`frontend.add_extra_js_url`, so nobody adds a resource by hand. The font files
+are served from `/civic_display_fonts/` (public; SIL OFL). The card asks
+`civic_display/card` with any entity of the screen and gets back what the last
+drawing said: the words from `renderer.words()` plus the layout's sizes,
+styles, grays, and the weather/trains column split (`card.py`). It asks again
+only when that entity's state changes, which for the Picture entity means a new
+drawing. The command is not admin only, because dashboards are for everyone in
+the house. It checks read access to the entity it is given and sends only words
+already on the screen.
+
+The card is not a copy of the picture. It reflows: two columns when wide, one
+when narrow (under 520 px), and the big temperatures shrink to fit their column.
 
 Every command is `require_admin`. A non-admin can't see the page or call the
 commands.
@@ -158,6 +176,7 @@ restarts.
 | Lost reports       | sensor, total                   | gaps in `seq`                                |
 | Overdue            | binary_sensor, problem          | on when now − last report > `next_s` + grace |
 | Picture            | image                           | the picture being served                     |
+| Upright picture    | image                           | the same picture, not turned (for dashboards) |
 
 ## The wake schedule
 
