@@ -57,10 +57,13 @@ class CivicDisplayImageView(HomeAssistantView):
             return web.Response(status=404)
         headers = {"Cache-Control": "no-cache"}
         if display.picture is None:   # nothing drawn yet: the X4 keeps its last picture
+            display.note_download(503, request.remote)
             return web.Response(status=503, headers={**headers, "Retry-After": "60"})
         etag = f'"{display.etag}"'
         headers["ETag"] = etag
         wanted = request.headers.get("If-None-Match")
         if wanted and (wanted.strip() == "*" or etag in [t.strip() for t in wanted.split(",")]):
+            display.note_download(304, request.remote)
             return web.Response(status=304, headers=headers)
+        display.note_download(200, request.remote)
         return web.Response(body=display.picture, content_type=display.content_type, headers=headers)

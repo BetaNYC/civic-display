@@ -147,6 +147,12 @@
       "app_version": {
         "name": "App version"
       },
+      "last_picture_download": {
+        "name": "Last picture download"
+      },
+      "wake_log": {
+        "name": "Wake log"
+      },
       "lost_reports": {
         "name": "Lost reports"
       }

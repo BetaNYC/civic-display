@@ -1,0 +1,28 @@
+# Civic Display: tell me when a screen stops checking in.
+#
+# Paste into Settings → Automations → ⋮ → Edit in YAML, then change the two
+# names marked CHANGE. The Overdue sensor turns on when the screen hasn't
+# reported for longer than its wake interval plus the grace time (Configure →
+# Picture and timing). The alert waits 10 more minutes, so one slow wake doesn't
+# wake you up, and it stays quiet at night unless you remove the condition.
+alias: "Civic Display: screen stopped checking in"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.kitchen_overdue # CHANGE: your screen's Overdue sensor
+    to: "on"
+    for:
+      minutes: 10
+conditions:
+  - condition: time
+    after: "07:00:00"
+    before: "22:00:00"
+actions:
+  - action: notify.mobile_app_your_phone # CHANGE: your phone's notify action
+    data:
+      title: "Kitchen screen stopped checking in"
+      message: >-
+        No report since {{ states('sensor.kitchen_last_report') | as_datetime |
+        as_local | as_timestamp | timestamp_custom('%-I:%M %p') }}. Check that
+        it is locked (hold power) and on Wi-Fi. Its last diary line: {{
+        states('sensor.kitchen_wake_log') }}

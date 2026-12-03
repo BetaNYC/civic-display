@@ -73,6 +73,11 @@ class CivicDisplay:
         self.picture_time = None           # when the current picture was drawn (UTC)
         self.boxes: dict = {}
         self.last_error: str | None = None
+        # Seen from Home Assistant's side: when the screen last fetched its picture. Works even when
+        # its wake reports don't arrive, so "did it wake?" never depends on the report alone.
+        self.last_served = None            # UTC
+        self.last_served_status: int | None = None
+        self.last_served_by: str | None = None   # the caller's address: the screen, or someone testing the URL
         self._slot_notes: dict[str, str | None] = {}
         self.telemetry = TelemetryState()
         self._store: Store = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
@@ -184,6 +189,15 @@ class CivicDisplay:
                 self.boxes = boxes
                 async_dispatcher_send(self.hass, SIGNAL_PICTURE.format(self.entry.entry_id))
 
+    @callback
+    def note_download(self, status: int, remote: str | None) -> None:
+        """The picture URL was fetched (200, 304, or 503 before the first drawing)."""
+        self.last_served = dt_util.utcnow()
+        self.last_served_status = status
+        self.last_served_by = remote
+        _LOGGER.debug("%s: picture fetched by %s: %s", self.name, remote, status)
+        async_dispatcher_send(self.hass, SIGNAL_REPORT.format(self.entry.entry_id))
+
     # ------------------------------------------------------------ telemetry webhook
 
     def next_wake(self) -> int:
@@ -210,7 +224,7 @@ class CivicDisplay:
                     reg.async_update_device(device.id, sw_version=report.version)
         hass.bus.async_fire(EVENT_REPORT, {
             "entry_id": self.entry.entry_id, "name": self.name, "received": received.isoformat(),
-            **{k: body[k] for k in FIELDS if k in body and isinstance(body[k], (str, int, float, bool, type(None)))},
+            **{k: body[k] for k in FIELDS if k != "log" and k in body and isinstance(body[k], (str, int, float, bool, type(None)))},
         })
         async_dispatcher_send(hass, SIGNAL_REPORT.format(self.entry.entry_id))
         return web.json_response({"ok": True, "next_s": self.next_wake()})
