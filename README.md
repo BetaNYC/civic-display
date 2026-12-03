@@ -19,10 +19,12 @@ look alike, and neither do 0 and O, which matters on a small gray screen you
 read from across the kitchen. The font is bundled, so there is nothing to
 install.
 
-**Status:** 0.2.0. It runs one kitchen screen every day on Home Assistant
-2026.11. Home Assistant draws the picture, the X4 downloads it, and the layout
-is edited from the Home Assistant app. So far that is one person's setup, so
-expect rough edges on yours. When you hit one, please
+**Status:** 0.2.0 is the latest release. The code here is 0.4.0 (not yet
+released; see [CHANGELOG.md](CHANGELOG.md)), with X4 app 0.6.0. It runs one
+kitchen screen every day on Home Assistant 2026.12. Home Assistant draws the
+picture, the X4 downloads it, and the layout is edited from the Home Assistant
+app. So far that is one person's setup, so expect rough edges on yours. When you
+hit one, please
 [open an issue](https://github.com/BetaNYC/civic-display/issues).
 
 ![An X4 e-ink screen showing weather, two transit lines and a today/tomorrow strip](docs/hero.jpg)
@@ -49,8 +51,8 @@ _Made-up sample data. On the X4 the picture is turned to 480×800._
 - **Tells the X4 when to wake next**, from a schedule you set in Home Assistant.
 - **Shows the screen on your dashboards**, two ways: an **Upright picture**
   entity (the same picture, the right way up) and a **live text card** in the
-  screen's font. Three **text sensors** say the same in one line each, for
-  phone widgets. See [On a dashboard](#on-a-dashboard).
+  screen's font. Three **text sensors** say the same in one line each, for phone
+  widgets. See [On a dashboard](#on-a-dashboard).
 - **A drag-and-drop layout editor** in Home Assistant's sidebar (admins only),
   with the real picture as the preview. It works from the phone app.
 - **One entry per screen**, so a second screen is just "Add integration" again.
@@ -172,39 +174,39 @@ show_state: false
 The **Civic Display card** shows the same words as live text, in the screen's
 font (Atkinson Hyperlegible). Its sizes, bold and grays come from your layout,
 so a change in the layout editor shows up in the card too. On a wide card it
-matches the screen. On a phone it stacks into one column, so the text stays
-big enough to read.
+matches the screen. On a phone it stacks into one column, so the text stays big
+enough to read.
 
 ```yaml
 type: custom:civic-display-card
-entity: image.kitchen_picture   # the screen's Picture entity
-theme: paper                    # paper (white, like the screen) or dashboard (your theme's colors)
+entity: image.kitchen_picture # the screen's Picture entity
+theme: paper # paper (white, like the screen) or dashboard (your theme's colors)
 ```
 
 The card loads by itself: there is no resource to add and no extra install. It
 is also in the card picker as "Civic Display". It updates each time the screen
-gets a new picture, so the card and the screen always say the same thing.
-It needs iOS 16 or newer on an iPhone or iPad (it sizes text to the card's width).
+gets a new picture, so the card and the screen always say the same thing. It
+needs iOS 16 or newer on an iPhone or iPad (it sizes text to the card's width).
 
 ### As text: phone widgets and more
 
 Each screen also has three text sensors, one line each, saying what the screen
 says. They change each time the screen gets a new picture.
 
-| Sensor                       | Example                                           |
-| ---------------------------- | ------------------------------------------------- |
-| `sensor.kitchen_weather_line` | `42° Partly cloudy · H42 L40`                     |
-| `sensor.kitchen_trains_line`  | `L Good service · G Good service`                 |
+| Sensor                        | Example                                                   |
+| ----------------------------- | --------------------------------------------------------- |
+| `sensor.kitchen_weather_line` | `42° Partly cloudy · H42 L40`                             |
+| `sensor.kitchen_trains_line`  | `L Good service · G Good service`                         |
 | `sensor.kitchen_today_line`   | `Parking: In Effect · Trash: On Schedule · Schools: Open` |
 
 The weather line adds the rain line when rain is coming. The today line keeps
 tomorrow in its `tomorrow` attribute.
 
-The Home Assistant phone app's widgets show text, not pictures, so these are
-the way to see the screen on a phone's Home Screen. On an iPhone: long-press
-the Home Screen → **+** → **Home Assistant** → **Entities**, medium or large.
-Then long-press the widget → **Edit Widget** and add the three sensors. iOS
-refreshes widgets about every 15 minutes.
+The Home Assistant phone app's widgets show text, not pictures, so these are the
+way to see the screen on a phone's Home Screen. On an iPhone: long-press the
+Home Screen → **+** → **Home Assistant** → **Entities**, medium or large. Then
+long-press the widget → **Edit Widget** and add the three sensors. iOS refreshes
+widgets about every 15 minutes.
 
 ## The X4 app
 
@@ -221,8 +223,8 @@ shows it, and posts a wake report.
 3. Put the X4 in USB mode, copy the `.xtapp` to the root of its drive, eject. On
    the X4: **All Files → the .xtapp → Install.**
 4. Open the app, press **Select** to make it the lock screen, then lock the X4.
-5. Check the install: Home Assistant should show a report with **App version
-   0.5.0** within one wake.
+5. Check the install: Home Assistant should show a report with the **App
+   version** from `x4-app/manifest.json` (0.6.0 today) within one wake.
 
 The app follows three rules learned on the device: one network request at a
 time, small network callbacks, and `interval_sec` equal to `net_interval_sec`.
@@ -256,9 +258,31 @@ Assistant's `hassfest`, and the HACS check on every push
 [docs/roadmap.md](docs/roadmap.md). Why the X4 app works the way it does:
 [What we learned on the X4](docs/x4-device-lessons.md).
 
-The editor is one plain JavaScript file with no build step:
-`custom_components/civic_display/frontend/civic-display-panel.js`.
-`scripts/editor-demo.py` opens it outside Home Assistant with made-up data.
+The editor and the dashboard card are plain JavaScript files with no build step:
+`custom_components/civic_display/frontend/civic-display-panel.js` and
+`frontend/civic-display-card.js`. `scripts/editor-demo.py` opens the editor
+outside Home Assistant with made-up data.
+
+### What's in this repo
+
+| Path                                                       | What it is                                                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `custom_components/civic_display/`                         | The integration. This folder is all Home Assistant needs.                                                                     |
+| `…/renderer.py`, `card.py`                                 | Draws the picture, and builds the words the card and text sensors use.                                                        |
+| `…/sources.py`, `layout.py`, `schedule.py`                 | Reads your entities, checks layouts, and works out wake times. No Home Assistant imports.                                     |
+| `…/telemetry.py`                                           | Turns the X4's wake reports into numbers and the wake log. No Home Assistant imports.                                         |
+| `…/__init__.py`, `display.py`, `http.py`, `const.py`       | Setup and the webhook, the per-screen engine, the picture URL, and shared names.                                              |
+| `…/config_flow.py`, `websocket.py`                         | The setup and Configure screens, and the editor's commands.                                                                   |
+| `…/image.py`, `sensor.py`, `binary_sensor.py`, `entity.py` | The entities: pictures, sensors, text lines, and the Overdue alarm.                                                           |
+| `…/frontend/`                                              | The layout editor page and the dashboard card.                                                                                |
+| `…/fonts/`, `brand/`                                       | Atkinson Hyperlegible with its license, and the integration's icon.                                                           |
+| `…/examples/kitchen-nyc.layout.json`                       | The starting layout, with placeholder entities.                                                                               |
+| `examples/`                                                | A copy of that layout, easy to find from the top of the repo.                                                                 |
+| `x4-app/`                                                  | The X4 lock-screen app (Lua) and its build script. See [x4-app/README.md](x4-app/README.md).                                  |
+| `docs/`                                                    | Architecture, roadmap, device lessons, moving from x4-display, the art prompts, an alert example, and the pictures used here. |
+| `scripts/`                                                 | The privacy check, a sample renderer, and the editor demo.                                                                    |
+| `tests/`                                                   | Unit tests. They need only Pillow.                                                                                            |
+| `hacs.json`, `.github/workflows/`                          | HACS settings and the checks GitHub runs.                                                                                     |
 
 ## AI use
 
