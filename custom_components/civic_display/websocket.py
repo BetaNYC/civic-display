@@ -5,10 +5,14 @@
     civic_display/preview  {entry_id, layout, sample}  -> {image, boxes, bytes}
     civic_display/save     {entry_id, layout}          -> {layout, has_prev}
     civic_display/undo     {entry_id}                  -> {layout, has_prev}
+    civic_display/card     {entity_id}                 -> {name, updated, card}   (any signed-in user)
 
 Preview draws with the real renderer and the screen's own options (format, greys), only not turned,
 so what the editor shows is what the X4 gets. Sample 1 and 2 use made-up longest-likely text and are
 never saved. Save and Undo write the config entry's options; the entry reloads and draws at once.
+
+`card` is for the dashboard card, so it is not admin only. It needs read access to the entity it is
+given (any of the screen's entities), and it sends only the words already on the screen.
 """
 from __future__ import annotations
 
@@ -18,8 +22,11 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import layout as layout_mod
@@ -32,7 +39,7 @@ SAMPLE_NOW = datetime(2026, 9, 30, 12, 59)   # longest date and time (sources.sa
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for cmd in (ws_screens, ws_layout, ws_preview, ws_save, ws_undo):
+    for cmd in (ws_screens, ws_layout, ws_preview, ws_save, ws_undo, ws_card):
         websocket_api.async_register_command(hass, cmd)
 
 
@@ -146,3 +153,22 @@ def ws_undo(hass: HomeAssistant, connection, msg) -> None:
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_LAYOUT: prev, CONF_LAYOUT_PREV: display.layout})
     connection.send_result(msg["id"], {"layout": prev, "has_prev": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "civic_display/card", vol.Required("entity_id"): str})
+@callback
+def ws_card(hass: HomeAssistant, connection, msg) -> None:
+    """The dashboard card's words, for the screen that owns `entity_id`."""
+    entity_id = msg["entity_id"]
+    if not connection.user.permissions.check_entity(entity_id, POLICY_READ):
+        raise Unauthorized(entity_id=entity_id)
+    entry = er.async_get(hass).async_get(entity_id)
+    display = hass.data.get(DOMAIN, {}).get(entry.config_entry_id) if entry and entry.platform == DOMAIN else None
+    if display is None:
+        connection.send_error(msg["id"], "not_found", f"{entity_id} is not a Civic Display entity (or its screen isn't loaded).")
+        return
+    connection.send_result(msg["id"], {
+        "name": display.name,
+        "updated": display.picture_time.isoformat() if display.picture_time else None,
+        "card": display.card,   # None until the first drawing
+    })

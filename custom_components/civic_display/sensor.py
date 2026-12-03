@@ -23,7 +23,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import SIGNAL_REPORT
+from . import card
+from .const import SIGNAL_PICTURE, SIGNAL_REPORT
 from .display import CivicDisplay
 from .entity import CivicDisplayEntity
 
@@ -74,9 +75,53 @@ SENSORS: tuple[CivicSensorDescription, ...] = (
 )
 
 
+# The screen's words as one line each: what the last drawing said. For phone widgets and the like.
+LINES = ("weather", "trains", "today")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     display: CivicDisplay = entry.runtime_data
-    async_add_entities(CivicDisplaySensor(display, desc) for desc in SENSORS)
+    async_add_entities([*(CivicDisplaySensor(display, desc) for desc in SENSORS),
+                        *(CivicDisplayLine(display, key) for key in LINES)])
+
+
+def _lines(display: CivicDisplay) -> dict | None:
+    model = display.card
+    if not model or not model.get("words"):
+        return None
+    return card.lines(model["words"])
+
+
+class CivicDisplayLine(CivicDisplayEntity, RestoreSensor):
+    """One line of the screen's words (weather, trains or today). Changes when the picture does.
+    Restored after a restart until the first drawing. "Today" carries tomorrow as an attribute."""
+
+    def __init__(self, display: CivicDisplay, key: str) -> None:
+        self._key = key
+        self._setup(display, f"{key}_line")
+        self._restored: Any = None
+        self._restored_attrs: dict[str, Any] | None = None
+
+    @property
+    def native_value(self) -> Any:
+        said = _lines(self.display)
+        return self._restored if said is None else said[self._key]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self._key != "today":
+            return None
+        said = _lines(self.display)
+        return self._restored_attrs if said is None else {"tomorrow": said["tomorrow"]}
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_sensor_data()) is not None:
+            self._restored = last.native_value
+        if self._key == "today" and (state := await self.async_get_last_state()) is not None:
+            self._restored_attrs = {"tomorrow": state.attributes.get("tomorrow")}
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, SIGNAL_PICTURE.format(self.display.entry.entry_id), self.async_write_ha_state))
 
 
 class CivicDisplaySensor(CivicDisplayEntity, RestoreSensor):

@@ -26,7 +26,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import layout as layout_mod
-from . import renderer, schedule, sources
+from . import card, renderer, schedule, sources
 from .const import (
     CONF_DEBOUNCE_S,
     CONF_FORMAT,
@@ -69,6 +69,8 @@ class CivicDisplay:
             _LOGGER.warning("%s: wake schedule not usable (%s); using the default", self.name, err)
             self.schedule = schedule.parse(DEFAULT_SCHEDULE)
         self.picture: bytes | None = None
+        self.upright: bytes | None = None  # the same picture, not turned: for dashboards
+        self.card: dict | None = None      # the same words, for the dashboard card (card.py)
         self.etag: str | None = None
         self.picture_time = None           # when the current picture was drawn (UTC)
         self.boxes: dict = {}
@@ -171,8 +173,8 @@ class CivicDisplay:
             try:
                 data = await self.async_gather()
                 now = dt_util.now()
-                picture, boxes = await self.hass.async_add_executor_job(
-                    renderer.render, self.layout, data, now, self.options)
+                picture, upright, boxes, card_model = await self.hass.async_add_executor_job(
+                    draw_all, self.layout, data, now, self.options)
             except Exception as err:  # noqa: BLE001 - keep serving the last good picture
                 msg = f"{type(err).__name__}: {err}"
                 if msg != self.last_error:
@@ -184,6 +186,8 @@ class CivicDisplay:
             self.last_error = None
             if picture != self.picture:
                 self.picture = picture
+                self.upright = upright
+                self.card = card_model
                 self.etag = hashlib.sha256(picture).hexdigest()
                 self.picture_time = dt_util.utcnow()
                 self.boxes = boxes
@@ -228,6 +232,17 @@ class CivicDisplay:
         })
         async_dispatcher_send(hass, SIGNAL_REPORT.format(self.entry.entry_id))
         return web.json_response({"ok": True, "next_s": self.next_wake()})
+
+
+def draw_all(layout: dict, data: dict, now, options: dict) -> tuple[bytes, bytes, dict, dict]:
+    """In the executor: the X4's picture, the upright copy, the boxes, and the card's words."""
+    picture, upright, boxes = renderer.render_all(layout, data, now, options)
+    try:   # the card must never stop the screen's picture
+        model = card.model(layout, renderer.words(layout, data, now), int(options.get("width", 800)))
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Dashboard card data failed; the picture is fine")
+        model = None
+    return picture, upright, boxes, model
 
 
 async def async_load_layout(hass: HomeAssistant, entry: ConfigEntry) -> dict:

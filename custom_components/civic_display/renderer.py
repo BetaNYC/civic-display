@@ -11,6 +11,9 @@
 - options: format (png|jpeg), greys (4|2|full), crisp, jpeg_quality, rotate (cw|ccw|none), width, height.
 - boxes: {item: [x0, y0, x1, y1]} where each item landed, before rotation (for a layout editor).
 
+    render_all(...) -> (picture, upright picture, boxes): the upright one is for dashboards.
+    words(layout, data, now) -> every word on the screen, for the dashboard card (card.py).
+
 Ported from x4-display's render/kitchen.py (same drawing, item for item), made into a function.
 Runs in Home Assistant's executor: Pillow work never blocks the event loop.
 """
@@ -202,14 +205,12 @@ class _Canvas:
         return bb[3] - one[3]
 
 
-def draw(layout: dict, data: dict, now: datetime, width: int = 800, height: int = 480) -> tuple[Image.Image, dict]:
-    """Draw the landscape picture (mode L, not yet turned). Returns (image, boxes)."""
-    c = _Canvas(layout, width, height)
-    TX = c.TX
+def words(layout: dict, data: dict, now: datetime) -> dict:
+    """Every word the screen shows, and which ones are emphasized. No positions, no pixels.
+    The picture (draw) and the dashboard card (card.py) both read this, so they always say the same."""
     clock = {**CLOCK_DEFAULTS, **(layout.get("clock") or {})}
 
     # header: date, then "as of 12:59 PM  ·  battery 87%"
-    c.put("date", date_text(now))
     btxt, low = "", False
     batt = data.get("battery")
     if isinstance(batt, (int, float)) and not isinstance(batt, bool):
@@ -223,69 +224,114 @@ def draw(layout: dict, data: dict, now: datetime, width: int = 800, height: int 
         parts.append(str(clock.get("prefix", "as of ")) + clock_text(now, clock.get("format", "12h")))
     if btxt:
         parts.append(btxt)
-    if parts:
-        sty, grey = None, None
-        if low:
-            sty, grey = "bold", 0
-        elif stale:
-            sty, grey = clock.get("stale_style", "bold"), clock.get("stale_grey", 0)
-        c.put("status", "  ·  ".join(parts), anchor="ra", sty=sty, grey=grey)
+    status_style = status_grey = None
+    if low:
+        status_style, status_grey = "bold", 0
+    elif stale:
+        status_style, status_grey = clock.get("stale_style", "bold"), clock.get("stale_grey", 0)
 
-    # weather (left, big)
-    c.box("weather")
     w = _data(data.get("weather")) or UNKNOWN_WEATHER
-    for k, lbl, v in (("high", "High", w.high), ("low", "Low", w.low)):
-        c.put(f"{k}_label", lbl)
-        c.put(k, f"{v}°")
     cond = str(w.condition).replace("partlycloudy", "partly cloudy").replace("-", " ").capitalize()
-    c.put("condition", cond)
-    c.put("rain", rain_line(w, now))
-    c.put("now", f"Now {w.now}°")
 
-    # trains (right, big): one row per line, plain text labels only (transit agencies' terms bar route bullets)
-    c.box("trains")
-    rows = _data(data.get("transit")) or []
-    row_gap = layout.get("spacing", {}).get("train_rows", 141)
-    for i, row in enumerate(rows):
-        dy = i * row_gap
-        c.put("train_letter", row.line, dy=dy)
-        status = {"good": "Good service", "disrupted": "Not normal"}.get(row.status, "No data")
-        c.put("train_status", status, dy=dy)
+    trains = []
+    for row in _data(data.get("transit")) or []:
+        t = {"line": row.line, "state": row.status,
+             "status": {"good": "Good service", "disrupted": "Not normal"}.get(row.status, "No data"),
+             "type": None, "detail": None, "notice": None}
         if row.status == "disrupted":
-            extra = 0
-            if row.kind:   # the details move down when the type wraps to a second line
-                extra = c.put_fit("train_type", pretty_types(SEP.join(row.kind), 200), dy=dy)
-            c.put_fit("train_detail", row.detail or "", dy=dy + extra)
+            t["type"] = pretty_types(SEP.join(row.kind), 200) if row.kind else None   # "" still takes its line
+            t["detail"] = row.detail or ""
         elif row.status == "good" and row.notices:
-            c.put_fit("train_notice", "Notice: " + pretty_types(SEP.join(row.notices), 200), dy=dy)
+            t["notice"] = "Notice: " + pretty_types(SEP.join(row.notices), 200)
+        trains.append(t)
+    headway = None
     hw = _data(data.get("headway"))
     if isinstance(hw, Headway):
         gap = biggest_gap(hw)
         if gap is not None and gap > hw.threshold_min:
-            c.put("headway", f"{hw.line} trains {gap} min apart")
+            headway = f"{hw.line} trains {gap} min apart"
 
-    # status grid (bottom, small): today and tomorrow. Tomorrow is bold only where it changes.
-    c.box("311")
+    # status grid: today and tomorrow. Tomorrow is emphasized only where it changes.
     vs = layout.get("values_style") or {"today": "bold", "tomorrow_changed": "bold", "tomorrow_same": "plain"}
-    row2 = TX["tomorrow_label"]["y"] - TX["today_label"]["y"]
+    items = layout.get("texts") or {}
+    grid = []
     cells = _data(data.get("status_grid")) or []
-    for row, label in enumerate(("today", "tomorrow")):
-        c.put(f"{label}_label", label.title())
+    for r, label in enumerate(("today", "tomorrow")):
+        out = []
         for cell in cells:
-            if cell.item not in TX:
+            if cell.item not in items:
                 continue
-            raw = cell.today if row == 0 else cell.tomorrow
-            if raw is None:
+            raw = cell.today if r == 0 else cell.tomorrow
+            if raw is None:   # no entity for it: nothing drawn, but the card keeps the column
+                out.append({"item": cell.item, "label": cell.label, "value": None, "style": None})
                 continue
             v = raw.title()
-            if row == 0:
+            if r == 0:
                 vsty = vs["today"]
             else:
                 vsty = vs["tomorrow_changed"] if v != cell.today.title() else vs["tomorrow_same"]
-            lbl = f"{cell.label}: "
-            c.put(cell.item, lbl, dy=row * row2)
-            t = TX[cell.item]
-            c.put(cell.item, v, dy=row * row2, sty=vsty, grey=0,
+            out.append({"item": cell.item, "label": cell.label, "value": v, "style": vsty})
+        grid.append({"row": label, "label": label.title(), "cells": out})
+
+    return {
+        "date": date_text(now),
+        "status": "  ·  ".join(parts) if parts else None,
+        "status_style": status_style, "status_grey": status_grey,
+        "weather": {"high": f"{w.high}°", "low": f"{w.low}°", "condition": cond,
+                    "rain": rain_line(w, now), "now": f"Now {w.now}°"},
+        "trains": trains, "headway": headway, "grid": grid,
+    }
+
+
+def draw(layout: dict, data: dict, now: datetime, width: int = 800, height: int = 480) -> tuple[Image.Image, dict]:
+    """Draw the landscape picture (mode L, not yet turned). Returns (image, boxes)."""
+    c = _Canvas(layout, width, height)
+    TX = c.TX
+    say = words(layout, data, now)
+
+    c.put("date", say["date"])
+    if say["status"]:
+        c.put("status", say["status"], anchor="ra", sty=say["status_style"], grey=say["status_grey"])
+
+    # weather (left, big)
+    c.box("weather")
+    w = say["weather"]
+    for k, lbl in (("high", "High"), ("low", "Low")):
+        c.put(f"{k}_label", lbl)
+        c.put(k, w[k])
+    c.put("condition", w["condition"])
+    c.put("rain", w["rain"])
+    c.put("now", w["now"])
+
+    # trains (right, big): one row per line, plain text labels only (transit agencies' terms bar route bullets)
+    c.box("trains")
+    row_gap = layout.get("spacing", {}).get("train_rows", 141)
+    for i, row in enumerate(say["trains"]):
+        dy = i * row_gap
+        c.put("train_letter", row["line"], dy=dy)
+        c.put("train_status", row["status"], dy=dy)
+        if row["state"] == "disrupted":
+            extra = 0
+            if row["type"] is not None:   # the details move down when the type wraps to a second line
+                extra = c.put_fit("train_type", row["type"], dy=dy)
+            c.put_fit("train_detail", row["detail"], dy=dy + extra)
+        elif row["notice"]:
+            c.put_fit("train_notice", row["notice"], dy=dy)
+    if say["headway"]:
+        c.put("headway", say["headway"])
+
+    # status grid (bottom, small)
+    c.box("311")
+    row2 = TX["tomorrow_label"]["y"] - TX["today_label"]["y"]
+    for r, row in enumerate(say["grid"]):
+        c.put(f"{row['row']}_label", row["label"])
+        for cell in row["cells"]:
+            if cell["value"] is None:
+                continue
+            lbl = f"{cell['label']}: "
+            c.put(cell["item"], lbl, dy=r * row2)
+            t = TX[cell["item"]]
+            c.put(cell["item"], cell["value"], dy=r * row2, sty=cell["style"], grey=0,
                   x=t["x"] + c.d.textlength(lbl, font=c.font(t["size"], c.style(t))))
     return c.img, c.drawn
 
@@ -322,6 +368,16 @@ def render(layout: dict, data: dict, now: datetime, options: dict | None = None)
     options = options or {}
     img, boxes = draw(layout, data, now, int(options.get("width", 800)), int(options.get("height", 480)))
     return encode(img, options), boxes
+
+
+def render_all(layout: dict, data: dict, now: datetime, options: dict | None = None) -> tuple[bytes, bytes, dict]:
+    """Draw once, encode twice: (picture for the screen, the same picture upright for dashboards, boxes).
+    Upright means not turned, so it reads the right way up in a browser. Same format and greys."""
+    options = options or {}
+    img, boxes = draw(layout, data, now, int(options.get("width", 800)), int(options.get("height", 480)))
+    picture = encode(img, options)
+    upright = picture if options.get("rotate", "cw") == "none" else encode(img, {**options, "rotate": "none"})
+    return picture, upright, boxes
 
 
 def content_type(options: dict) -> str:

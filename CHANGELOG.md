@@ -4,6 +4,24 @@ Newest first. Integration versions are
 `custom_components/civic_display/manifest.json`; app versions are
 `x4-app/manifest.json`.
 
+## Unreleased: dashboards (integration 0.4.0)
+
+Not yet released. Builds on 0.3.0 below.
+
+- **Upright picture** entity: the same picture, not turned, so it reads the
+  right way up on a dashboard and in the tap pop-up. No styling tricks needed.
+- **Civic Display card** (`custom:civic-display-card`): the screen's words as a
+  live text card in the screen's font. Sizes, bold and grays come from the
+  layout. Two columns when wide, one on a phone. Loads by itself; no resource
+  to add. Colors: `paper` (white, like the screen) or `dashboard`.
+- **Weather line, Trains line, Today line** sensors: the screen's words as one
+  line of text each, for phone widgets (the Home Assistant app's widgets show
+  text, not pictures). Today carries tomorrow as an attribute. They replace
+  hand-made template helpers.
+- The renderer now builds every word first (`words()`) and draws from that, so
+  the picture and the card can't disagree. The X4's picture is unchanged, byte
+  for byte.
+
 ## Unreleased: integration 0.3.0 and X4 app 0.6.0
 
 Not yet released. Found on the first night of app 0.5.0: the X4 sent its

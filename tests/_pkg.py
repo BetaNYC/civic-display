@@ -1,7 +1,7 @@
 """Load the integration's pure modules without Home Assistant.
 
 custom_components/civic_display/__init__.py imports Home Assistant. The pure modules (renderer, sources,
-layout, schedule, telemetry, const) don't, so the tests make an empty package object pointing at that
+layout, schedule, telemetry, const, card) don't, so the tests make an empty package object pointing at that
 folder and import the modules from it, skipping __init__.py. Use: from _pkg import cd
 """
 import sys
@@ -16,4 +16,4 @@ if "civic_display" not in sys.modules:
     sys.modules["civic_display"] = pkg
 
 import civic_display as cd  # noqa: E402
-from civic_display import const, layout, renderer, schedule, sources, telemetry  # noqa: E402,F401
+from civic_display import card, const, layout, renderer, schedule, sources, telemetry  # noqa: E402,F401

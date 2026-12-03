@@ -10,7 +10,7 @@ from pathlib import Path
 
 import PIL
 
-from homeassistant.components import panel_custom, webhook
+from homeassistant.components import frontend, panel_custom, webhook
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -27,8 +27,11 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.IMAGE]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PANEL_URL = "civic-display"            # the sidebar page: /civic-display
-STATIC_URL = "/civic_display_static"   # the editor's JavaScript (public, no secrets in it)
+STATIC_URL = "/civic_display_static"   # the editor's and the card's JavaScript (public, no secrets in it)
+FONTS_URL = "/civic_display_fonts"     # Atkinson Hyperlegible, so the dashboard card matches the screen
 FRONTEND = Path(__file__).resolve().parent / "frontend"
+FONTS = Path(__file__).resolve().parent / "fonts" / "atkinson-hyperlegible"
+CARD_JS = "civic-display-card.js"     # the dashboard card: type custom:civic-display-card
 
 type CivicDisplayConfigEntry = ConfigEntry[CivicDisplay]
 
@@ -39,19 +42,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(CivicDisplayImageView(hass))
     async_register_ws(hass)
     # Layout editor: a sidebar page for admins only. The commands it calls check admin too.
-    await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(FRONTEND), False)])
-    version = await hass.async_add_executor_job(_editor_version)
+    await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(FRONTEND), False),
+                                                 StaticPathConfig(FONTS_URL, str(FONTS), True)])
+    version = await hass.async_add_executor_job(_file_version, "civic-display-panel.js")
     await panel_custom.async_register_panel(
         hass, frontend_url_path=PANEL_URL, webcomponent_name="civic-display-panel",
         sidebar_title="Civic Display", sidebar_icon="mdi:monitor-dashboard",
         module_url=f"{STATIC_URL}/civic-display-panel.js?v={version}", require_admin=True)
+    # Dashboard card: loaded on every dashboard page, so no resource needs adding by hand.
+    card_version = await hass.async_add_executor_job(_file_version, CARD_JS)
+    frontend.add_extra_js_url(hass, f"{STATIC_URL}/{CARD_JS}?v={card_version}")
     _LOGGER.info("Civic Display ready; drawing with Pillow %s", PIL.__version__)
     return True
 
 
-def _editor_version() -> str:
-    """Changes whenever the editor file changes, so browsers fetch the new one."""
-    return str(int((FRONTEND / "civic-display-panel.js").stat().st_mtime))
+def _file_version(name: str) -> str:
+    """Changes whenever the file changes, so browsers fetch the new one."""
+    return str(int((FRONTEND / name).stat().st_mtime))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CivicDisplayConfigEntry) -> bool:
