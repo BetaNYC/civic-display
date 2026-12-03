@@ -155,6 +155,20 @@
       },
       "lost_reports": {
         "name": "Lost reports"
+      },
+      "weather_line": {
+        "name": "Weather line"
+      },
+      "trains_line": {
+        "name": "Trains line"
+      },
+      "today_line": {
+        "name": "Today line",
+        "state_attributes": {
+          "tomorrow": {
+            "name": "Tomorrow"
+          }
+        }
       }
     },
     "binary_sensor": {

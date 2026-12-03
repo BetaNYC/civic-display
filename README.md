@@ -49,7 +49,8 @@ _Made-up sample data. On the X4 the picture is turned to 480×800._
 - **Tells the X4 when to wake next**, from a schedule you set in Home Assistant.
 - **Shows the screen on your dashboards**, two ways: an **Upright picture**
   entity (the same picture, the right way up) and a **live text card** in the
-  screen's font. See [On a dashboard](#on-a-dashboard).
+  screen's font. Three **text sensors** say the same in one line each, for
+  phone widgets. See [On a dashboard](#on-a-dashboard).
 - **A drag-and-drop layout editor** in Home Assistant's sidebar (admins only),
   with the real picture as the preview. It works from the phone app.
 - **One entry per screen**, so a second screen is just "Add integration" again.
@@ -184,6 +185,26 @@ The card loads by itself: there is no resource to add and no extra install. It
 is also in the card picker as "Civic Display". It updates each time the screen
 gets a new picture, so the card and the screen always say the same thing.
 It needs iOS 16 or newer on an iPhone or iPad (it sizes text to the card's width).
+
+### As text: phone widgets and more
+
+Each screen also has three text sensors, one line each, saying what the screen
+says. They change each time the screen gets a new picture.
+
+| Sensor                       | Example                                           |
+| ---------------------------- | ------------------------------------------------- |
+| `sensor.kitchen_weather_line` | `42° Partly cloudy · H42 L40`                     |
+| `sensor.kitchen_trains_line`  | `L Good service · G Good service`                 |
+| `sensor.kitchen_today_line`   | `Parking: In Effect · Trash: On Schedule · Schools: Open` |
+
+The weather line adds the rain line when rain is coming. The today line keeps
+tomorrow in its `tomorrow` attribute.
+
+The Home Assistant phone app's widgets show text, not pictures, so these are
+the way to see the screen on a phone's Home Screen. On an iPhone: long-press
+the Home Screen → **+** → **Home Assistant** → **Entities**, medium or large.
+Then long-press the widget → **Edit Widget** and add the three sensors. iOS
+refreshes widgets about every 15 minutes.
 
 ## The X4 app
 

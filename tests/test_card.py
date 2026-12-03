@@ -120,6 +120,50 @@ class CardModelTest(unittest.TestCase):
         self.assertEqual(m["columns"], [380, 1])
 
 
+class LinesTest(unittest.TestCase):
+    """One line each for the text sensors: what the screen says, as plain text."""
+    def setUp(self):
+        self.L = layout.example()
+
+    def test_lines_say_what_the_screen_says(self):
+        said = renderer.words(self.L, {**sources.sample(1), "battery": 87}, NOON)
+        x = card.lines(said)
+        w = said["weather"]
+        self.assertEqual(x["weather"], f"{w['now'][4:]} Lightning rainy · H100 L{w['low'][:-1]} · Rain 10 AM to 12 PM")
+        self.assertEqual(x["trains"], "A Not normal: Planned: stops skipped · Planned: reroute · Delays · "
+                                      f"{said['trains'][1]['line']} Good service · A trains 25 min apart")
+        self.assertEqual(x["today"].count(": "), 3)
+        self.assertIn("Parking: In Effect", x["tomorrow"])
+
+    def test_good_service_and_no_rain(self):
+        rows = [sources.TransitRow("L", "good", [], "Good service"), sources.TransitRow("G", "good", [], "Good service")]
+        said = renderer.words(self.L, {"transit": sources.SourceResult(rows)}, NOON)
+        said["weather"]["rain"] = "No rain expected"
+        x = card.lines(said)
+        self.assertEqual(x["trains"], "L Good service · G Good service")
+        self.assertNotIn("rain", x["weather"].lower().replace("rainy", ""))
+
+    def test_missing_data_is_none_not_an_error(self):
+        x = card.lines(renderer.words(self.L, {}, NOON))
+        self.assertEqual((x["trains"], x["today"], x["tomorrow"]), (None, None, None))
+        self.assertTrue(x["weather"].startswith("?°"))   # the screen shows ?° too
+        self.assertNotIn("Rain:", x["weather"])
+        self.assertEqual(card.lines({}), {"weather": None, "trains": None, "today": None, "tomorrow": None})
+
+    def test_a_cell_with_no_value_is_left_out(self):
+        cells = [sources.GridCell("Parking", "parking", "In Effect", None),
+                 sources.GridCell("Trash", "trash", "On Schedule", "Delayed")]
+        x = card.lines(renderer.words(self.L, {"status_grid": sources.SourceResult(cells)}, NOON))
+        self.assertEqual(x["today"], "Parking: In Effect · Trash: On Schedule")
+        self.assertEqual(x["tomorrow"], "Trash: Delayed")
+
+    def test_long_lines_fit_a_sensor(self):
+        rows = [sources.TransitRow("A", "disrupted", ["x" * 400], "detail")]
+        x = card.lines(renderer.words(self.L, {"transit": sources.SourceResult(rows)}, NOON))
+        self.assertLessEqual(len(x["trains"]), 255)
+        self.assertTrue(x["trains"].endswith("…"))
+
+
 class CardFileTest(unittest.TestCase):
     def test_card_file_shape(self):
         js = CARD_JS.read_text()

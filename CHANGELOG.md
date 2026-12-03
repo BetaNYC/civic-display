@@ -14,6 +14,10 @@ Not yet released. Builds on 0.3.0 below.
   live text card in the screen's font. Sizes, bold and grays come from the
   layout. Two columns when wide, one on a phone. Loads by itself; no resource
   to add. Colors: `paper` (white, like the screen) or `dashboard`.
+- **Weather line, Trains line, Today line** sensors: the screen's words as one
+  line of text each, for phone widgets (the Home Assistant app's widgets show
+  text, not pictures). Today carries tomorrow as an attribute. They replace
+  hand-made template helpers.
 - The renderer now builds every word first (`words()`) and draws from that, so
   the picture and the card can't disagree. The X4's picture is unchanged, byte
   for byte.

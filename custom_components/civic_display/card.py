@@ -2,6 +2,7 @@
 Pure Python (no Home Assistant imports), so it is tested without HA.
 
     model(layout, said) -> dict      said = renderer.words(layout, data, now)
+    lines(said) -> dict              one line of plain text each for weather, trains, today, tomorrow
 
 The card (frontend/civic-display-card.js) lays the words out itself, so it can reflow on a phone.
 It takes from the layout only what makes it look like the screen:
@@ -45,4 +46,49 @@ def model(layout: dict, said: dict, width: int = 800) -> dict[str, Any]:
         "columns": [_width(boxes.get("weather")), _width(boxes.get("trains"))],
         "styles": styles,
         "words": said,
+    }
+
+
+LIMIT = 255   # the most a sensor state can hold
+SEP = " · "
+
+
+def _cut(text: str | None) -> str | None:
+    if not text:
+        return None
+    return text if len(text) <= LIMIT else text[: LIMIT - 1].rstrip() + "…"
+
+
+def _grid_line(said: dict, row: str) -> str | None:
+    for r in said.get("grid") or []:
+        if r["row"] == row:
+            return _cut(SEP.join(f"{c['label']}: {c['value']}" for c in r["cells"] if c["value"]))
+    return None
+
+
+def lines(said: dict) -> dict[str, str | None]:
+    """The screen's words as short lines, for text sensors (phone widgets, voice, notifications).
+    They say what the screen says; None where the screen has nothing to say."""
+    w = said.get("weather") or {}
+    weather = None
+    if w:
+        now = str(w.get("now", "")).removeprefix("Now ").strip()
+        weather = f"{now} {w.get('condition', '')}".strip()
+        weather += f" · H{str(w.get('high', '')).rstrip('°')} L{str(w.get('low', '')).rstrip('°')}"
+        rain = w.get("rain")
+        if rain and rain.startswith("Rain") and not rain.startswith("Rain:"):   # "Rain 10 AM to 12 PM"
+            weather += f" · {rain}"
+    trains = []
+    for t in said.get("trains") or []:
+        text = f"{t['line']} {t['status']}"
+        if t.get("type"):
+            text += f": {t['type']}"
+        trains.append(text)
+    if said.get("headway"):
+        trains.append(said["headway"])
+    return {
+        "weather": _cut(weather),
+        "trains": _cut(SEP.join(trains)),
+        "today": _grid_line(said, "today"),
+        "tomorrow": _grid_line(said, "tomorrow"),
     }
