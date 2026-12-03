@@ -1,6 +1,6 @@
 # Roadmap
 
-**Last revised:** 2026-11-29
+**Last revised:** 2026-12-03
 
 Civic Display grows in phases. A phase is a set of features that ship together.
 This page says what each phase holds, so "Phase 1" in the changelog or a code
@@ -15,6 +15,15 @@ comment has a meaning you can look up. Plans can change. To ask for something,
   and a today/tomorrow grid).
 - **Phase 2 (0.2.0): the layout editor.** A drag-and-drop editor in Home
   Assistant's sidebar, with the real picture as the preview, Save, and Undo.
+
+## Built, not yet released
+
+- **0.3.0 and X4 app 0.6.0: the wake log.** The X4 sends its own diary with each
+  report, and a Last picture download sensor shows whether it woke even when
+  reports go missing.
+- **0.4.0: dashboards and phone widgets.** An Upright picture entity, the Civic
+  Display card (live text in the screen's font), and three one-line text sensors
+  for phone widgets.
 
 ## Next
 
