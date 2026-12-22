@@ -105,12 +105,15 @@ timer, the app, or Wi-Fi. The app logs `lock.net` on every wake.
 ### KD-26
 
 **Three Wi-Fi failures in a row cut the lock screen off until the power
-button.** This is the cause of KD-24, and it is documented host behavior:
+button.** This is the most likely cause of KD-24, and it is documented host behavior:
 XTApp docs section 15, "`ctx.lock.net`", says it is false for every later
 session once "Wi-Fi has failed to connect 3 times in a row during this lock
 period", until the user leaves the lock screen with the power key. On
 2026-12-21 to 22 (firmware 20261218, app 0.6.0) the X4 woke on time all night
-but every wake from about 22:30 had `lock.net=false`. The router saw no address
+but every wake from about 22:30 had `lock.net=false`, which fits this rule. (The
+docs list other reasons for `lock.net=false` too: a wake that came early, or a
+battery under 20%. Neither fits a whole night at 67%.) The router saw no address
 requests. Opening the app at 06:26 brought the network back at once. App 0.6.1
 notices 3 such wakes in a row, wakes hourly instead and draws a note asking for
-the power button. Quick retries (0.7.x) use up the 3 tries faster.
+the power button, or for a charger when the battery is under 20%. The note is
+turned to read the same way up as the picture. Quick retries (0.7.x) use up the 3 tries faster.

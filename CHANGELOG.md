@@ -13,8 +13,10 @@ Not yet released. See KD-26.
   keeps waking; each wake just has no Wi-Fi. Seen overnight 2026-12-21 to 22.
 - After 3 wakes in a row with no network, the app wakes hourly instead (saves
   battery: no wake can get a picture until the power button is pressed) and draws
-  a note at the bottom of the screen: "No Wi-Fi since HH:MM. Press the power
-  button to fix it."
+  a note along the picture's bottom edge, turned the same way up as the picture:
+  "No Wi-Fi since HH:MM. Press the power button to fix it." With the battery
+  under 20% and not charging, it asks for a charger instead. Pressing the power
+  button starts the count over.
 - The wake log line adds `nonet=` (wakes in a row with no network). `nonet.txt`
   and `nonet_at.txt` on the X4 keep the count between wakes.
 
