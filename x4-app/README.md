@@ -2,7 +2,7 @@
 
 The lock-screen app for the Xteink X4. Each wake it downloads the picture Civic
 Display serves, shows it, and posts a wake report to the screen's webhook.
-Version 0.5.0.
+Version 0.6.1.
 
 | File                 | What it is                                                                                                                                                                    |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -33,22 +33,57 @@ local function finish()
   end
   busy = false; redraw()
 end
+-- 0.6.1: Wi-Fi lockout (KD-26). Once Wi-Fi has failed 3 times in a row while locked, the host gives every
+-- later lock-screen session no network (lock.net=false) until someone presses the power key (XTApp docs,
+-- section 15, "ctx.lock.net"). Seen 2026-12-21/22: no network from about 22:30 to 06:26, every wake on time.
+-- Waking every 3-10 minutes then only uses battery. So after NONET_MAX wakes in a row with no network, wake
+-- hourly and draw a note asking for the power key. One or two such wakes have other causes (a wake that came
+-- early, battery under 20%), so they keep the schedule. The host resets the interval when the lock screen
+-- starts again, so nothing here outlives the power key.
+local NONET_MAX, NONET_WAIT = 3, 3600
+local nonet, nonet_since = 0, nil   -- wakes in a row with no network (this one included), and since when
+local function hhmm()
+  local ok, t = pcall(function() return ctx.clock:now() end)
+  if not ok or type(t) ~= 'table' or not tonumber(t.hour) then return '?' end
+  return string.format('%02d:%02d', t.hour, tonumber(t.minute) or 0)
+end
+local function note_nonet()
+  local net = ctx.lock ~= nil and ctx.lock.net == true
+  if net then nonet = 0 else nonet = (tonumber(read('nonet.txt') or '') or 0) + 1 end
+  nonet_since = nil
+  if nonet == 1 then nonet_since = hhmm(); pcall(function() ctx.storage:write('nonet_at.txt', nonet_since) end)
+  elseif nonet > 1 then nonet_since = read('nonet_at.txt') or '?' end
+  pcall(function() ctx.storage:write('nonet.txt', tostring(nonet)) end)
+end
 function on_load()
   local nw = next_wake()
   tele.reason = ctx.lock and tostring(ctx.lock.reason) or 'lock'
   tele.next_s = nw
-  local oks, sa = pcall(function() return ctx.lock:set_interval(nw) end)
-  wlog(string.format('lock wake reason=%s lock.net=%s net=%s next=%ds set=%s',
+  note_nonet()
+  local ask = nw
+  if nonet >= NONET_MAX then ask = NONET_WAIT end
+  local oks, sa = pcall(function() return ctx.lock:set_interval(ask) end)
+  wlog(string.format('lock wake reason=%s lock.net=%s net=%s next=%ds set=%s nonet=%d',
     ctx.lock and tostring(ctx.lock.reason) or '?', ctx.lock and tostring(ctx.lock.net) or '?',
-    tostring(ctx.net ~= nil), nw, oks and tostring(sa) or 'error'))
+    tostring(ctx.net ~= nil), ask, oks and tostring(sa) or 'error', nonet))
   busy = refresh_all(function()   -- the redraw in finish() ends the session
     if not pcall(function() ctx:after(50, finish) end) then finish() end
   end)
+end
+-- KD-26: a white box at the bottom, over the last picture, so someone in the room knows what to do
+local function draw_nonet(gg)
+  if nonet < NONET_MAX then return end
+  local f = ctx.fonts and ctx.fonts.small
+  gg:rect(8, H - 84, W - 16, 76, { fill = true, color = 0 })
+  gg:rect(8, H - 84, W - 16, 76, { color = 15, line_width = 2 })
+  gg:text(20, H - 74, 'No Wi-Fi since ' .. tostring(nonet_since or '?') .. '.', { font = f })
+  gg:text(20, H - 44, 'Press the power button to fix it.', { font = f })
 end
 function on_draw(c, gg)
   if not gg then return end
   local ok, err = pcall(draw, gg)
   if not ok then pcall(function() gg:text(10, 760, 'lock error: ' .. tostring(err):sub(1, 40)) end) end
+  pcall(draw_nonet, gg)
   if not busy then pcall(function() ctx.lock:done() end) end
 end
 function on_tick() if busy then extend() end end   -- keep asking for time while the download waits

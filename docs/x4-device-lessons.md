@@ -25,6 +25,7 @@ firmware of November 2026.
 | [KD-19](#kd-19) | Keep network callbacks tiny.                                        |
 | [KD-23](#kd-23) | After every install, check that it took.                            |
 | [KD-24](#kd-24) | No reports can mean no network, not no wake.                        |
+| [KD-26](#kd-26) | 3 Wi-Fi failures in a row cut the network until the power button.  |
 
 ## The lessons
 
@@ -100,3 +101,16 @@ reports for hours. The X4's own log (`wakes.txt`) showed it still woke on time
 every 10 minutes, but the host had given the lock screen no network
 (`lock.net=false`). When reports stop, read `wakes.txt` before blaming the
 timer, the app, or Wi-Fi. The app logs `lock.net` on every wake.
+
+### KD-26
+
+**Three Wi-Fi failures in a row cut the lock screen off until the power
+button.** This is the cause of KD-24, and it is documented host behavior:
+XTApp docs section 15, "`ctx.lock.net`", says it is false for every later
+session once "Wi-Fi has failed to connect 3 times in a row during this lock
+period", until the user leaves the lock screen with the power key. On
+2026-12-21 to 22 (firmware 20261218, app 0.6.0) the X4 woke on time all night
+but every wake from about 22:30 had `lock.net=false`. The router saw no address
+requests. Opening the app at 06:26 brought the network back at once. App 0.6.1
+notices 3 such wakes in a row, wakes hourly instead and draws a note asking for
+the power button. Quick retries (0.7.x) use up the 3 tries faster.

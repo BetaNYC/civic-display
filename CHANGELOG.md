@@ -4,6 +4,20 @@ Newest first. Integration versions are
 `custom_components/civic_display/manifest.json`; app versions are
 `x4-app/manifest.json`.
 
+## Unreleased: X4 app 0.6.1 (Wi-Fi lockout note)
+
+Not yet released. See KD-26.
+
+- The X4's own software stops giving the lock screen any network once Wi-Fi has
+  failed 3 times in a row, until someone presses the power button. The timer
+  keeps waking; each wake just has no Wi-Fi. Seen overnight 2026-12-21 to 22.
+- After 3 wakes in a row with no network, the app wakes hourly instead (saves
+  battery: no wake can get a picture until the power button is pressed) and draws
+  a note at the bottom of the screen: "No Wi-Fi since HH:MM. Press the power
+  button to fix it."
+- The wake log line adds `nonet=` (wakes in a row with no network). `nonet.txt`
+  and `nonet_at.txt` on the X4 keep the count between wakes.
+
 ## Unreleased: dashboards (integration 0.4.0)
 
 Not yet released. Builds on 0.3.0 below.
