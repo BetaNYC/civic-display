@@ -20,7 +20,7 @@ read from across the kitchen. The font is bundled, so there is nothing to
 install.
 
 **Status:** 0.2.0 is the latest release. The code here is 0.4.0 (not yet
-released; see [CHANGELOG.md](CHANGELOG.md)), with X4 app 0.6.0. It runs one
+released; see [CHANGELOG.md](CHANGELOG.md)), with X4 app 0.6.1. It runs one
 kitchen screen every day on Home Assistant 2026.12. Home Assistant draws the
 picture, the X4 downloads it, and the layout is edited from the Home Assistant
 app. So far that is one person's setup, so expect rough edges on yours. When you
@@ -224,7 +224,7 @@ shows it, and posts a wake report.
    the X4: **All Files → the .xtapp → Install.**
 4. Open the app, press **Select** to make it the lock screen, then lock the X4.
 5. Check the install: Home Assistant should show a report with the **App
-   version** from `x4-app/manifest.json` (0.6.0 today) within one wake.
+   version** from `x4-app/manifest.json` (0.6.1 today) within one wake.
 
 The app follows three rules learned on the device: one network request at a
 time, small network callbacks, and `interval_sec` equal to `net_interval_sec`.

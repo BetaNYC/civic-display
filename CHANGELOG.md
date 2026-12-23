@@ -19,6 +19,12 @@ Not yet released. See KD-26.
   button starts the count over.
 - The wake log line adds `nonet=` (wakes in a row with no network). `nonet.txt`
   and `nonet_at.txt` on the X4 keep the count between wakes.
+- Tested on the kitchen X4 on 2026-12-22: 3 wakes with no network (20:39,
+  20:40, 20:50), then hourly wakes and the note, turned the right way. The power
+  button cleared it and the next wake got the picture. Known flaw: the note's
+  box is cut off at about 480 pixels, so its right edge is missing. The text
+  fits. Likely cause: a layer can't be wider than the screen's 480. Fix planned:
+  a narrower box.
 
 ## Unreleased: dashboards (integration 0.4.0)
 
