@@ -1,6 +1,6 @@
 # What we learned on the X4
 
-**Last revised:** 2026-11-29
+**Last revised:** 2026-12-22
 
 These are the lessons behind the X4 app's rules. Each one cost a broken build or
 a blank screen before we understood it. The numbers (KD-12 and so on) come from
@@ -25,6 +25,7 @@ firmware of November 2026.
 | [KD-19](#kd-19) | Keep network callbacks tiny.                                        |
 | [KD-23](#kd-23) | After every install, check that it took.                            |
 | [KD-24](#kd-24) | No reports can mean no network, not no wake.                        |
+| [KD-26](#kd-26) | 3 Wi-Fi failures in a row cut the network until the power button.  |
 
 ## The lessons
 
@@ -100,3 +101,24 @@ reports for hours. The X4's own log (`wakes.txt`) showed it still woke on time
 every 10 minutes, but the host had given the lock screen no network
 (`lock.net=false`). When reports stop, read `wakes.txt` before blaming the
 timer, the app, or Wi-Fi. The app logs `lock.net` on every wake.
+
+### KD-26
+
+**Three Wi-Fi failures in a row cut the lock screen off until the power
+button.** This is the most likely cause of KD-24, and it is documented host behavior:
+XTApp docs section 15, "`ctx.lock.net`", says it is false for every later
+session once "Wi-Fi has failed to connect 3 times in a row during this lock
+period", until the user leaves the lock screen with the power key. On
+2026-12-21 to 22 (firmware 20261218, app 0.6.0) the X4 woke on time all night
+but every wake from about 22:30 had `lock.net=false`, which fits this rule. (The
+docs list other reasons for `lock.net=false` too: a wake that came early, or a
+battery under 20%. Neither fits a whole night at 67%.) The router saw no address
+requests. Opening the app at 06:26 brought the network back at once. App 0.6.1
+notices 3 such wakes in a row, wakes hourly instead and draws a note asking for
+the power button, or for a charger when the battery is under 20%. The note is
+turned to read the same way up as the picture. Quick retries (0.7.x) use up the 3 tries faster.
+On 2026-12-22 evening it happened again with 0.6.1 installed: the 20:29 wake
+got no answer, `lock.net` was false from 20:39, and the note appeared at
+20:50. The power button brought the network back. Lesson for the note: its
+layer was asked for 760 pixels wide and showed only about 480, so keep layers
+no wider than the screen's short side until the docs say otherwise.
